@@ -1,30 +1,24 @@
-"""Small event-scheduling DES for an isolated two-approach fixed-time intersection.
+"""A simple two-road traffic intersection using discrete-event simulation (DES).
 
-Version 1: supplied arrival times + supplied discharge-headway sampler.
-No random traffic generation or queue-responsive controller yet.
-
-Boundary policy: signal phase changes are processed before departures at equal
-simulation times, so a crossing exactly at green end is NOT permitted.
-When green ends, its unfinished departure is canceled and will be restarted
-with a fresh headway at the approach's next green.
+Step 1 of the research project: fixed signal timings and known arrival times.
+Random arrivals and the queue-responsive controller will be added later.
 """
 
 from collections import deque
 from dataclasses import dataclass
-from heapq import heappop, heappush
+from heapq import heappush, heappop
 from itertools import count
 from math import isfinite
-from typing import Callable, Iterable
 
 
-@dataclass(frozen=True)
+@dataclass
 class Arrival:
-    time: float
-    approach: str
-    vehicle_id: str
+    time: float       # When the vehicle reaches the stop line, in seconds
+    approach: str     # "A" or "B"
+    vehicle_id: str   # For example, "A1"
 
 
-@dataclass(frozen=True)
+@dataclass
 class FixedTimePlan:
     green_a: float
     green_b: float
@@ -32,16 +26,12 @@ class FixedTimePlan:
     all_red: float = 1.0
 
     def __post_init__(self):
-        durations = (self.green_a, self.green_b, self.yellow, self.all_red)
-        if not all(isfinite(x) and x > 0 for x in durations):
-            raise ValueError("All signal durations must be finite and positive")
-
-    @property
-    def cycle(self) -> float:
-        return self.green_a + self.green_b + 2 * (self.yellow + self.all_red)
+        values = [self.green_a, self.green_b, self.yellow, self.all_red]
+        if any(not isfinite(x) or x <= 0 for x in values):
+            raise ValueError("Signal durations must be positive numbers")
 
 
-@dataclass(frozen=True)
+@dataclass
 class LogEntry:
     time: float
     event: str
@@ -55,128 +45,182 @@ class LogEntry:
 class Result:
     horizon: float
     tts: float
-    departures: dict[str, float]
-    sojourns: dict[str, float]
-    remaining: dict[str, list[str]]
+    departures: dict
+    sojourns: dict
+    remaining: dict
     arrived_count: int
     departed_count: int
-    log: list[LogEntry]
+    log: list
 
 
 class FixedTimeDES:
-    """Deterministic event scheduler, supporting pluggable positive headways.
+    """Simulate a fixed-time signal. Event order: signal, departure, arrival."""
 
-    Tie order is: signal transition (0), valid departure (1), arrival (2).
-    Runs from empty queues at t=0. Arrivals require 0 <= time < horizon.
-    TTS integrates number of queued vehicles up to the fixed horizon.
-    """
-
-    PRIORITY = {"signal": 0, "departure": 1, "arrival": 2}
-
-    def __init__(self, plan: FixedTimePlan, sample_headway: Callable[[str], float]):
+    def __init__(self, plan, sample_headway):
         self.plan = plan
         self.sample_headway = sample_headway
 
-    def run(self, arrivals: Iterable[Arrival], horizon: float) -> Result:
+    def run(self, arrivals, horizon):
         if not isfinite(horizon) or horizon <= 0:
-            raise ValueError("Horizon must be finite and positive")
+            raise ValueError("The simulation horizon must be positive")
 
         arrivals = list(arrivals)
-        ids = set()
-        for vehicle in arrivals:
-            if (vehicle.approach not in ("A", "B") or
-                not isfinite(vehicle.time) or
-                not (0 <= vehicle.time < horizon) or
-                vehicle.vehicle_id in ids):
-                raise ValueError(f"Invalid or duplicated arrival: {vehicle!r}")
-            ids.add(vehicle.vehicle_id)
+        vehicle_ids = set()
+        for car in arrivals:
+            if (car.approach not in ["A", "B"] or
+                    not isfinite(car.time) or
+                    car.time < 0 or car.time >= horizon or
+                    car.vehicle_id in vehicle_ids):
+                raise ValueError("Invalid arrival: " + str(car))
+            vehicle_ids.add(car.vehicle_id)
 
+        # Each road has its own first-in, first-out waiting line.
         queues = {"A": deque(), "B": deque()}
-        pending = {"A": False, "B": False}
-        generation = {"A": 0, "B": 0}
-        phase = "A_GREEN"
-        heap = []
-        sequence = count()
+        phase = "A_GREEN"                # Initial traffic light state
+        pending = {"A": False, "B": False}  # Is a departure already scheduled?
+        version = {"A": 0, "B": 0}       # Used to ignore canceled departures
+
+        # Earliest permitted departure, based on spacing from the previous car.
+        # None means no car has departed during the current green yet.
+        next_free_time = {"A": None, "B": None}
+
+        # Each event has: (time, priority, order, type, information).
+        # A signal change comes before a departure at exactly the same time.
+        event_list = []
+        event_order = count()
+        priority = {"signal": 0, "departure": 1, "arrival": 2}
+
+        def schedule(time, kind, information=None):
+            if time <= horizon:
+                heappush(event_list, (time, priority[kind],
+                                     next(event_order), kind, information))
+
+        def headway(road):
+            value = float(self.sample_headway(road))
+            if not isfinite(value) or value <= 0:
+                raise ValueError("Headway must be a positive finite number")
+            return value
+
         log = []
         departures = {}
         sojourns = {}
         arrived_count = 0
-        last_time = 0.0
+        previous_time = 0.0
         tts = 0.0
 
-        def record(t, event, detail):
-            log.append(LogEntry(t, event, detail, phase,
+        def record(time, event, detail):
+            log.append(LogEntry(time, event, detail, phase,
                                 len(queues["A"]), len(queues["B"])))
 
-        def schedule(t, kind, payload=None):
-            if t <= horizon:
-                heappush(heap, (t, self.PRIORITY[kind], next(sequence), kind, payload))
-
-        def start_service(approach, t):
-            if phase != approach + "_GREEN" or pending[approach] or not queues[approach]:
+        def schedule_queued_departure(road, time):
+            """If the light is green, schedule the first waiting car's exit."""
+            if phase != road + "_GREEN":
                 return
-            h = float(self.sample_headway(approach))
-            if not isfinite(h) or h <= 0:
-                raise ValueError("Sampled discharge headway must be finite and positive")
-            pending[approach] = True
-            schedule(t + h, "departure", (approach, generation[approach]))
+            if pending[road] or len(queues[road]) == 0:
+                return
 
-        def next_phase(old):
-            if old == "A_GREEN":
+            # When a red-light queue first gets green, wait one full headway.
+            # Otherwise use the spacing time set by the previous departure.
+            if next_free_time[road] is None:
+                next_free_time[road] = time + headway(road)
+            departure_time = max(time, next_free_time[road])
+            schedule(departure_time, "departure", (road, version[road]))
+            pending[road] = True
+
+        def get_next_phase(current):
+            if current == "A_GREEN":
                 return "A_YELLOW", self.plan.yellow
-            if old == "A_YELLOW":
+            if current == "A_YELLOW":
                 return "ALL_RED_AFTER_A", self.plan.all_red
-            if old == "ALL_RED_AFTER_A":
+            if current == "ALL_RED_AFTER_A":
                 return "B_GREEN", self.plan.green_b
-            if old == "B_GREEN":
+            if current == "B_GREEN":
                 return "B_YELLOW", self.plan.yellow
-            if old == "B_YELLOW":
+            if current == "B_YELLOW":
                 return "ALL_RED_AFTER_B", self.plan.all_red
             return "A_GREEN", self.plan.green_a
 
-        record(0.0, "INITIAL", "Intersection starts with empty queues")
+        # Put the first signal change and every arrival in the event list.
+        record(0.0, "START", "Both queues are empty")
         schedule(self.plan.green_a, "signal")
-        for vehicle in arrivals:
-            schedule(vehicle.time, "arrival", vehicle)
+        for car in arrivals:
+            schedule(car.time, "arrival", car)
 
-        while heap:
-            t, _, _, kind, payload = heappop(heap)
-            tts += (t - last_time) * (len(queues["A"]) + len(queues["B"]))
-            last_time = t
+        # Process the earliest event, then the next, until the horizon.
+        while event_list:
+            time, _, _, kind, information = heappop(event_list)
+
+            # Between events, queue sizes stay constant; add area under Q(t).
+            time_passed = time - previous_time
+            tts += time_passed * (len(queues["A"]) + len(queues["B"]))
+            previous_time = time
 
             if kind == "signal":
                 if phase.endswith("_GREEN"):
-                    active = phase[0]
-                    if pending[active]:
-                        record(t, "CANCEL", f"Unfinished {active} departure canceled")
-                    generation[active] += 1
-                    pending[active] = False
-                phase, duration = next_phase(phase)
-                record(t, "SIGNAL", f"Phase becomes {phase}")
-                schedule(t + duration, "signal")
+                    road = phase[0]
+                    # The old green is over. An unfinished exit is canceled.
+                    version[road] += 1
+                    pending[road] = False
+                    next_free_time[road] = None
+
+                phase, duration = get_next_phase(phase)
+                record(time, "SIGNAL", "Change to " + phase)
+                schedule(time + duration, "signal")
+
                 if phase.endswith("_GREEN"):
-                    start_service(phase[0], t)
+                    road = phase[0]
+                    # A queue waiting through red needs a headway to start.
+                    if queues[road]:
+                        next_free_time[road] = time + headway(road)
+                        schedule_queued_departure(road, time)
 
             elif kind == "arrival":
-                queues[payload.approach].append(payload)
+                car = information
+                road = car.approach
                 arrived_count += 1
-                record(t, "ARRIVAL", payload.vehicle_id)
-                start_service(payload.approach, t)
+
+                # NEW RULE: A car arriving to an EMPTY queue on GREEN can
+                # cross immediately if enough time has passed since the
+                # previous departure. No artificial 2-second waiting time.
+                light_is_green = phase == road + "_GREEN"
+                queue_is_empty = len(queues[road]) == 0
+                enough_spacing = (next_free_time[road] is None or
+                                  time >= next_free_time[road])
+
+                if light_is_green and queue_is_empty and enough_spacing:
+                    departures[car.vehicle_id] = time
+                    sojourns[car.vehicle_id] = 0.0
+                    record(time, "FREE_FLOW", car.vehicle_id + " exits immediately")
+                    # The next car must respect one sampled departure headway.
+                    next_free_time[road] = time + headway(road)
+                else:
+                    # Red, yellow, a waiting queue, or insufficient spacing.
+                    queues[road].append(car)
+                    record(time, "ARRIVAL", car.vehicle_id + " joins queue")
+                    schedule_queued_departure(road, time)
 
             elif kind == "departure":
-                approach, event_generation = payload
-                if (event_generation != generation[approach] or
-                    phase != approach + "_GREEN"):
-                    continue  # canceled event retained in the heap, but ignored
-                pending[approach] = False
-                vehicle = queues[approach].popleft()
-                departures[vehicle.vehicle_id] = t
-                sojourns[vehicle.vehicle_id] = t - vehicle.time
-                record(t, "DEPARTURE", vehicle.vehicle_id)
-                start_service(approach, t)
+                road, event_version = information
+                # Ignore a departure canceled by an earlier green ending.
+                if event_version != version[road] or phase != road + "_GREEN":
+                    continue
 
-        tts += (horizon - last_time) * (len(queues["A"]) + len(queues["B"]))
-        remaining = {a: [v.vehicle_id for v in queues[a]] for a in ("A", "B")}
-        assert arrived_count == len(departures) + sum(map(len, remaining.values()))
+                pending[road] = False
+                car = queues[road].popleft()
+                departures[car.vehicle_id] = time
+                sojourns[car.vehicle_id] = time - car.time
+                record(time, "DEPARTURE", car.vehicle_id + " exits queue")
+
+                # The following car must respect the next headway, even if
+                # no car is waiting right now.
+                next_free_time[road] = time + headway(road)
+                schedule_queued_departure(road, time)
+
+        # Vehicles still waiting at the horizon contribute to TTS.
+        tts += (horizon - previous_time) * (len(queues["A"]) + len(queues["B"]))
+        remaining = {road: [car.vehicle_id for car in queues[road]]
+                     for road in ["A", "B"]}
+        departed_count = len(departures)
+        assert arrived_count == departed_count + len(remaining["A"]) + len(remaining["B"])
         return Result(horizon, tts, departures, sojourns, remaining,
-                      arrived_count, len(departures), log)
+                      arrived_count, departed_count, log)
