@@ -1,2 +1,175 @@
-# Traffic-Signal-Control-DES
-Discrete-Event Simulation of Adaptive Traffic Signal Control
+# Traffic Signal Control Using Discrete-Event Simulation
+
+**Research title:** Impact of Discharge-Headway Variability on the Performance and Reliability of Queue-Responsive Traffic Signal Control: A Discrete-Event Simulation Study
+
+**Status:** Methodology development and preliminary diagnostic experiments. The complete traffic simulation and final comparisons have **not yet been implemented or validated**.
+
+## Overview
+
+This research investigates how variability in vehicle discharge headways affects the performance and comparative reliability of traffic signal control strategies at an isolated intersection. The study uses a proposed Python-based **discrete-event simulation (DES)** framework to compare:
+
+- **Webster fixed-time control:** A fixed signal plan determined from predeclared traffic-demand rates.
+- **Queue-responsive (QR) control:** A phase-switching policy that responds to the waiting queues on two conflicting approaches.
+
+The central experimental variable is the **coefficient of variation (CV)** of discharge headways. The theoretical mean headway is held constant at **2 seconds**, so the experiment can examine effects of variability while distinguishing nominal saturation flow from service opportunities actually completed within finite green intervals.
+
+## Research questions
+
+**RQ1 — Sensitivity to discharge-headway variability**
+
+How does increasing discharge-headway variability, while maintaining a constant mean, affect total time spent, vehicle delay, queue lengths, and throughput under each signal-control strategy?
+
+**RQ2 — Interaction with traffic demand**
+
+How do the effects of discharge-headway variability on the relative performance of the two control strategies differ across moderate, high, asymmetric, and time-varying traffic demand conditions?
+
+**RQ3 — Reliability of comparative performance**
+
+How does discharge-headway variability affect the probability that queue-responsive signal control performs worse than Webster-optimized fixed-time control across independent simulation replications?
+
+The reliability question will be evaluated for a **specified observation horizon**, rather than interpreted as a horizon-independent probability.
+
+## Proposed simulation model
+
+- **Intersection:** Two mutually conflicting approaches, A and B, each represented by an unbounded FIFO point queue.
+- **Signal sequence:** A green → A yellow → all-red → B green → B yellow → all-red, repeating.
+- **Arrivals:** Independent Poisson processes for stationary scenarios; piecewise-constant Poisson rates for the time-varying scenario.
+- **Discharge:** Each eligible stop-line crossing is scheduled after a sampled headway. A new green starts with a fresh headway sample for the first queued vehicle; there is no additional first-vehicle startup penalty.
+- **Interrupted discharge:** A crossing not completed before green ends is canceled. The vehicle remains queued and receives a newly sampled headway when its approach next becomes green (**restart rule**).
+- **Clearance:** Provisional yellow = 5 seconds and all-red = 1 second per phase; no stop-line crossings are modeled in these intervals.
+- **Implementation:** Event-scheduling DES with a future-event list, explicit event-tie handling, and queue/flow conservation checks.
+
+These are **research assumptions for an idealized intersection**, not calibration to a specific real-world site.
+
+## Input scenarios
+
+Arrival rates are preliminary design inputs in vehicles per hour **for each approach**.
+
+| Demand scenario | Approach A | Approach B | Interpretation |
+| --- | ---: | ---: | --- |
+| Moderate | 350 | 350 | Balanced, below-capacity demand |
+| High | 700 | 700 | Balanced, near-capacity demand |
+| Asymmetric | 650 | 250 | Unequal directional demand |
+| Time-varying | 350 → 700 → 350 | 350 → 700 → 350 | Baseline, peak, and recovery periods |
+
+The proposed time-varying profile uses three successive demand stages. Their timing and the overall simulation horizon must be documented before the final experiment.
+
+### Discharge-headway inputs
+
+| Target CV | Theoretical mean (s) | Standard deviation (s) | Model |
+| ---: | ---: | ---: | --- |
+| 0.00 | 2.00 | 0.00 | Deterministic |
+| 0.15 | 2.00 | 0.30 | Lognormal |
+| 0.30 | 2.00 | 0.60 | Lognormal |
+| 0.50 | 2.00 | 1.00 | Lognormal |
+
+The nominal long-run saturation flow implied by the mean headway is **1,800 vehicles/hour per approach**. This is **not necessarily the same** as the effective saturated service capacity of a finite-green signal plan.
+
+## Controller specifications (provisional)
+
+### Webster fixed-time benchmark
+
+The provisional cycle calculation follows:
+
+```text
+C0 = (1.5 L + 5) / (1 - Y)
+```
+
+where `L` is the assumed cycle lost time and `Y` is the sum of critical flow ratios. Cycle lengths are rounded upward to a multiple of five seconds, and available green time is allocated in proportion to the design approach flows. Webster timings remain fixed across CV levels within a demand scenario.
+
+### Queue-responsive controller
+
+The QR controller evaluates waiting queues every **1 second** during active green, with the following initial parameters:
+
+- Minimum green: **10 seconds**
+- Conditional maximum-green threshold: **60 seconds**
+- Opposing-queue difference threshold: **2 vehicles**
+
+Switching is suppressed before the minimum green or when the opposing queue is empty. After these conditions, the policy requests a phase switch at the maximum-green threshold, when the active queue is empty, or when the opposing queue exceeds the active queue by the threshold. Yellow and all-red clearances occur before the next approach receives green. A green may exceed 60 seconds if the opposing queue remains empty.
+
+These parameters are **not yet optimized or verified in a completed DES implementation**.
+
+## Performance measures
+
+The primary proposed metric is finite-horizon **total time spent (TTS)** in the modeled queues:
+
+```text
+TTS(T) = integral from 0 to T of N(t) dt
+```
+
+where `N(t)` is the number of vehicles that have arrived but not yet crossed the stop line. Vehicles still queued at the observation horizon contribute to TTS up to that horizon.
+
+Secondary outputs include queue lengths, departure counts, throughput, residual queues, and completed-vehicle queue-sojourn times (with appropriate censoring interpretation).
+
+For RQ3, comparisons will use **paired independent replications**:
+
+```text
+D_r(T) = TTS_QR,r(T) - TTS_Webster,r(T)
+p_hat(T) = (1/R) * sum_r 1{D_r(T) > 0}
+```
+
+The observation horizon, initialization, sensitivity runs, and final replication count will be finalized during the pilot stage.
+
+## Preliminary methodological experiments
+
+Before implementing the full intersection DES, we designed diagnostic tests of the **finite-green discharge process under a continuously occupied queue**.
+
+1. **Finite-green capacity:** Compare the expected number of stop-line crossings within selected green durations across headway CV levels.
+2. **Green-ending boundary sensitivity:** Compare `S_n < G` (strict) with `S_n <= G` (inclusive). Exact boundary ties can change deterministic departure counts, while continuously distributed stochastic headways have zero probability of an exact tie.
+3. **Demand-to-capacity feasibility:** Revisit nominal Webster capacity estimates using expected saturated departures per green, and distinguish those estimates from actual throughput when queues may empty.
+
+These are **diagnostic calculations, not full simulation results**. The source scripts, reproducible output tables, and experiment-specific documentation will be added to the repository in subsequent commits.
+
+## Verification and reproducibility plan
+
+The intended verification suite includes:
+
+- Checking raw sampled headway means and CVs.
+- Testing the future-event-list ordering and same-time event priorities.
+- Checking FIFO, nonnegative queues, and arrival/departure conservation.
+- Rejecting stop-line crossings during yellow/all-red.
+- Testing interrupted departures and the restart rule.
+- Reproducing a manually worked seven-vehicle deterministic example with **84 vehicle-seconds of TTS**, under its stated observation conditions.
+- Running sensitivity checks before interpreting controller performance.
+
+The study does not currently claim field validation, calibrated forecasts, or completed controller-performance findings.
+
+## Progress
+
+- [x] Define the research objective and three research questions
+- [x] Specify a conceptual two-approach DES model
+- [x] Develop preliminary Webster signal timings
+- [x] Specify a provisional queue-responsive switching policy
+- [x] Work through the deterministic seven-vehicle verification example
+- [x] Design preliminary finite-green capacity and boundary-sensitivity diagnostics
+- [ ] Publish reproducible diagnostic code and result tables
+- [ ] Implement and unit-test the Python event-scheduling engine
+- [ ] Implement and verify both controllers
+- [ ] Run pilot experiments and finalize the horizon and replication count
+- [ ] Run the full factorial simulation comparison
+- [ ] Analyze RQ1–RQ3 with uncertainty intervals and sensitivity checks
+
+## Planned repository organization
+
+```text
+docs/                   Research questions, methodology, assumptions, progress
+src/                    Core DES and signal controllers (planned)
+tests/                  Verification tests (planned)
+experiments/            Reproducible diagnostics and simulation experiments
+results/                Generated tables and figures (planned)
+references/             Bibliographic notes (planned)
+README.md
+.gitignore
+```
+
+The directory tree describes the **planned organization**; directories and files will be populated incrementally.
+
+## Research context
+
+MASc research in Electrical and Computer Engineering at the **University of Ottawa**.
+
+**Supervisor:** Dr. Mohammad Pirani.
+
+## Disclaimer
+
+This repository documents an **ongoing academic research project**. Input rates and controller settings are provisional, the intersection is hypothetical, and conclusions must be limited to assumptions explicitly implemented and tested. Neither early diagnostics nor analytical approximations constitute validation against observed traffic data.
