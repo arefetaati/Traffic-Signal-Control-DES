@@ -2,6 +2,14 @@
 
 **Research title:** Impact of Discharge-Headway Variability on the Performance and Reliability of Queue-Responsive Traffic Signal Control: A Discrete-Event Simulation Study
 
+## The problem we are studying
+
+At a signalized intersection, vehicles wait in queues and leave one by one when the light turns green. In practice, the time between consecutive departures is **not always the same**, even when its average stays constant. That variability can change how many vehicles pass during a green phase, how queues grow, and how much delay drivers experience.
+
+Our central question is: **Does a traffic signal that reacts to queue lengths perform more effectively and reliably than a conventional fixed-time signal when vehicle discharge becomes less predictable?**
+
+We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
+
 **Status:** Methodology development and preliminary diagnostic experiments. The complete traffic simulation and final comparisons have **not yet been implemented or validated**.
 
 ## Overview
