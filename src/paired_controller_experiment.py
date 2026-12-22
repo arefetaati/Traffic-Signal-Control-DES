@@ -1,8 +1,8 @@
 """Compare Webster and Queue-Responsive control with matched traffic arrivals.
 
-Stage 13 used the historical strict baseline. Stage 14 aligns both
+Stage 13 used the historical strict baseline. Stage 14 aligned both
 controllers on the inclusive green-end rule with no green extension.
-The final experiment will add more traffic-demand scenarios.
+Stage 15 adds High and Asymmetric constant-demand scenarios.
 """
 
 from src.arrival_generator import generate_poisson_arrivals
@@ -13,19 +13,30 @@ from src.simulation_engine import FixedTimeDES
 from src.webster_controller import design_webster_plan
 
 
-# Both roads have the same expected arrival rate in this first comparison.
+# Our proposed, PREDECLARED traffic scenarios (vehicles per hour).
+SCENARIOS = {
+    "Moderate": (350, 350),
+    "High": (700, 700),
+    "Asymmetric": (650, 250),
+}
 MODERATE_RATE = 350
 MEAN_HEADWAY = 2.0
 
 
-def run_paired_controllers(number_of_runs=30):
-    """Run both controllers for the same arrivals in every repetition."""
+def run_paired_controllers(number_of_runs=30,
+                           demand_a=MODERATE_RATE, demand_b=MODERATE_RATE):
+    """Compare controllers with the SAME arrivals in each replication.
+
+    Demand parameters specify the design rates, NOT the actual future
+    arrivals. Without parameters this still runs the old Moderate pilot.
+    """
     if type(number_of_runs) is not int or number_of_runs < 2:
         raise ValueError("Use at least two whole-number replications")
 
     # Design the Webster plan once, BEFORE generating random arrivals.
-    # This gives 14 seconds of green for each road under our current inputs.
-    webster_plan = design_webster_plan(MODERATE_RATE, MODERATE_RATE)["plan"]
+    # Moderate uses 14/14, High uses 46.5/46.5, and Asymmetric 27.44/10.56.
+    # The Webster design function also validates positive feasible demand.
+    webster_plan = design_webster_plan(demand_a, demand_b)["plan"]
 
     qr_plan = QueueResponsivePlan(
         min_green=10, max_green=60, queue_difference=2,
@@ -41,10 +52,10 @@ def run_paired_controllers(number_of_runs=30):
         headway_seed_b = 902 + 100 * run_index
 
         cars_a = generate_poisson_arrivals(
-            "A", MODERATE_RATE, HORIZON, arrival_seed_a
+            "A", demand_a, HORIZON, arrival_seed_a
         )
         cars_b = generate_poisson_arrivals(
-            "B", MODERATE_RATE, HORIZON, arrival_seed_b
+            "B", demand_b, HORIZON, arrival_seed_b
         )
         all_cars = cars_a + cars_b
 
@@ -84,6 +95,8 @@ def run_paired_controllers(number_of_runs=30):
             rows.append({
                 "run": run_index + 1,
                 "cv": cv,
+                "demand_a": demand_a,
+                "demand_b": demand_b,
                 "webster_arrivals": webster_result.arrived_count,
                 "qr_arrivals": qr_result.arrived_count,
                 "webster_departures": webster_result.departed_count,
