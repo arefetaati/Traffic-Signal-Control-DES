@@ -1,7 +1,7 @@
 """A simple two-road traffic intersection using discrete-event simulation (DES).
 
-Step 1 of the research project: fixed signal timings and known arrival times.
-Random arrivals and the queue-responsive controller will be added later.
+Fixed signal timings with either known or generated vehicle arrivals.
+The queue-responsive controller will be added later.
 """
 
 from collections import deque
@@ -54,11 +54,16 @@ class Result:
 
 
 class FixedTimeDES:
-    """Simulate a fixed-time signal. Event order: signal, departure, arrival."""
+    """Simulate fixed-time signals. Ties at green end are configurable."""
 
-    def __init__(self, plan, sample_headway):
+    def __init__(self, plan, sample_headway, allow_departure_at_green_end=False):
         self.plan = plan
         self.sample_headway = sample_headway
+        # Default: the light changes before a departure at the same time.
+        # Optional test: let that departure happen just before the light changes.
+        if type(allow_departure_at_green_end) is not bool:
+            raise ValueError("Green-end option must be True or False")
+        self.allow_departure_at_green_end = allow_departure_at_green_end
 
     def run(self, arrivals, horizon):
         if not isfinite(horizon) or horizon <= 0:
@@ -85,10 +90,15 @@ class FixedTimeDES:
         next_free_time = {"A": None, "B": None}
 
         # Each event has: (time, priority, order, type, information).
-        # A signal change comes before a departure at exactly the same time.
+        # If two events have the same time, priority chooses which goes first.
+        # Normally green ends first. The optional sensitivity test reverses
+        # only the order of signal changes and departures at exact ties.
         event_list = []
         event_order = count()
-        priority = {"signal": 0, "departure": 1, "arrival": 2}
+        if self.allow_departure_at_green_end:
+            priority = {"departure": 0, "signal": 1, "arrival": 2}
+        else:
+            priority = {"signal": 0, "departure": 1, "arrival": 2}
 
         def schedule(time, kind, information=None):
             if time <= horizon:
