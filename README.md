@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES, Poisson arrivals, headway generator, and first queue-responsive DES controller are implemented. A separate Webster-style demand-based signal designer now computes the fixed-time plans for the preliminary Moderate, High, and Asymmetric scenarios. The repository defines 80 tests across twelve stages; 11 Webster calculation tests passed in an independent local unit check, while the full integrated suite still needs verification in PyCharm. The final paired QR-versus-Webster comparison is **not yet completed**.
+**Status:** The fixed-time DES, Poisson arrivals, headway generator, Queue-Responsive controller, and provisional Webster-style signal designer are implemented. Stage 13 now provides a reproducible, 30-replication paired Webster-versus-QR pilot for Moderate demand, with nine new software tests (89 tests defined across thirteen stages). This new pilot has **not yet been executed or verified in PyCharm** and is **not a final controller comparison**, especially because the service-completion rules are not yet fully matched.
 
 ## Overview
 
@@ -35,6 +35,7 @@ The central experimental variable is the **coefficient of variation (CV)** of di
 - [Stage 10: 100 paired replications under both boundary rules](docs/10_green_end_replications.md) — see [demo](examples/green_end_replications_demo.py), [6 tests](tests/test_green_end_replications.py), and optional settings in [replication code](src/replication_experiment.py).
 - [Stage 11: First Queue-Responsive controller](docs/11_queue_responsive_controller.md) — see [QR simulator](src/queue_responsive_engine.py), [one-hour demo](examples/queue_responsive_demo.py), and [8 new tests](tests/test_queue_responsive_engine.py).
 - [Stage 12: Demand-based Webster-style fixed-time plan](docs/12_webster_fixed_time.md) — see [Webster design function](src/webster_controller.py), [demo](examples/webster_demo.py), and [11 tests](tests/test_webster_controller.py).
+- [Stage 13: Paired Webster vs QR pilot (Moderate demand)](docs/13_paired_controller_comparison.md) — see [paired experiment](src/paired_controller_experiment.py), [pilot demo](examples/paired_controller_comparison_demo.py), and [9 new tests](tests/test_paired_controller_experiment.py).
 - [Research report draft: English and Persian](docs/report_methodology_draft.md) — evolving methodology text organized for the final academic report.
 
 Stage 2 generates and displays arrivals separately. Stage 3 passes those same arrivals into the fixed-time DES: with seeds 1234 and 5678, the one-hour example generates 688 vehicles, records 683 departures, leaves 5 vehicles waiting, and gives TTS = 9,765.80 vehicle-seconds. This is **one demonstration run**, not a final controller comparison. All new Python code uses beginner-friendly comments and standard-library modules.
@@ -185,6 +186,8 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Compare TTS mean, SD, and CI width for 30, 100, and 200 replications (50 tests total)
 - [x] Start bilingual English/Persian methodology report draft alongside code development
 - [ ] Finalize simulation horizon and replication count after sensitivity studies
+- [x] Implement first paired Webster-versus-QR pilot for Moderate demand (nine tests added; execution pending)
+- [ ] Investigate and harmonize service-completion rules before interpreting controller differences
 - [ ] Run the full factorial simulation comparison
 - [ ] Analyze RQ1–RQ3 with uncertainty intervals and sensitivity checks
 
