@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES, Poisson arrivals, and headway generator are connected. A 30-replication, four-CV pilot (120 runs) has been added, with 45 tests across seven stages. The queue-responsive controller and final validated comparison have **not yet been implemented**.
+**Status:** The fixed-time DES, Poisson arrivals, and headway generator are connected. Replication sensitivity has now been checked with 30, 100, and 200 runs per CV; 50 tests are available across eight stages. The queue-responsive controller and final validated comparison have **not yet been implemented**.
 
 ## Overview
 
@@ -30,6 +30,7 @@ The central experimental variable is the **coefficient of variation (CV)** of di
 - [Stage 5: Connect variable headways to the fixed-time DES](docs/05_variable_headway_des.md) — see [four-CV demo](examples/variable_headway_des_demo.py) and [7 tests](tests/test_variable_headway_des.py).
 - [Stage 6: Hand-check headway timing at empty queues and green boundaries](docs/06_headway_timing_checks.md) — see [demo](examples/headway_timing_demo.py) and [5 tests](tests/test_headway_timing.py).
 - [Stage 7: Multiple replications and paired CV comparisons](docs/07_multiple_replications.md) — see [replication code](src/replication_experiment.py), [30-run demo](examples/multiple_replications_demo.py), and [7 tests](tests/test_multiple_replications.py).
+- [Stage 8: Replication count sensitivity (30, 100, 200)](docs/08_replication_count_sensitivity.md) — see [comparison example](examples/replication_count_comparison.py) and [5 tests](tests/test_replication_count_comparison.py).
 
 Stage 2 generates and displays arrivals separately. Stage 3 passes those same arrivals into the fixed-time DES: with seeds 1234 and 5678, the one-hour example generates 688 vehicles, records 683 departures, leaves 5 vehicles waiting, and gives TTS = 9,765.80 vehicle-seconds. This is **one demonstration run**, not a final controller comparison. All new Python code uses beginner-friendly comments and standard-library modules.
 
@@ -171,7 +172,8 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Check idle-queue and green-boundary headway behavior with five targeted tests (38 tests in total)
 - [ ] Test sensitivity to alternative service rules before final scientific interpretation
 - [ ] Implement and verify both controllers
-- [x] Run a preliminary 30-replication fixed-time CV pilot (45 tests total)
+- [x] Run a preliminary 30-replication fixed-time CV pilot
+- [x] Compare TTS mean, SD, and CI width for 30, 100, and 200 replications (50 tests total)
 - [ ] Finalize simulation horizon and replication count after sensitivity studies
 - [ ] Run the full factorial simulation comparison
 - [ ] Analyze RQ1–RQ3 with uncertainty intervals and sensitivity checks
