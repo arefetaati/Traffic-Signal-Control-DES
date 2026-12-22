@@ -23,7 +23,12 @@ class QueueResponsivePlan:
     yellow: float = 5.0
     all_red: float = 1.0
 
+    # Keep the original rule for older experiments that do not name a model.
+    qr_model: str = "original"
+
     def __post_init__(self):
+        if self.qr_model not in ("QR-1", "QR-2", "original"):
+            raise ValueError("Choose QR-1, QR-2 or original")
         times = [self.min_green, self.max_green, self.check_interval,
                  self.yellow, self.all_red]
         if any(not isfinite(x) or x <= 0 for x in times):
@@ -32,6 +37,33 @@ class QueueResponsivePlan:
             raise ValueError("Maximum green must not be less than minimum green")
         if type(self.queue_difference) is not int or self.queue_difference < 1:
             raise ValueError("Queue difference must be a positive whole number")
+
+    def should_switch(self, elapsed_green, current_queue, other_queue):
+        """Return True when the green light should change to yellow."""
+
+        # Give the current road at least its minimum green time.
+        if elapsed_green < self.min_green:
+            return False
+
+        # Keep the green if nobody is waiting on the other road.
+        if other_queue == 0:
+            return False
+
+        # All models switch if the current queue clears or time runs out.
+        if current_queue == 0 or elapsed_green >= self.max_green:
+            return True
+
+        # QR-1 uses only the rules above.
+        if self.qr_model == "QR-1":
+            return False
+
+        # QR-2 also switches when the other queue is at least 50% larger.
+        # For example, switch with 10 cars here and 15 on the other road.
+        if self.qr_model == "QR-2":
+            return other_queue >= 1.5 * current_queue
+
+        # The original model uses a fixed gap (two cars by default).
+        return other_queue - current_queue >= self.queue_difference
 
 
 class QueueResponsiveDES:
@@ -208,20 +240,7 @@ class QueueResponsiveDES:
                 current_queue = len(queues[road])
                 other_queue = len(queues[other_road])
 
-                # Never change before minimum green or without other demand.
-                can_switch = (elapsed_green >= self.plan.min_green and
-                              other_queue > 0)
-
-                # After minimum green, switch when the active queue is empty,
-                # the other queue is larger by the chosen threshold, or
-                # green has reached the maximum threshold.
-                should_switch = (
-                    current_queue == 0 or
-                    other_queue - current_queue >= self.plan.queue_difference or
-                    elapsed_green >= self.plan.max_green
-                )
-
-                if can_switch and should_switch:
+                if self.plan.should_switch(elapsed_green, current_queue, other_queue):
                     record(time, "REQUEST", road + " requests phase change")
                     # Both controllers use the same inclusive end rule:
                     # a departure at time 'time' finished before this check,
