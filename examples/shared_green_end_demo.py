@@ -46,10 +46,13 @@ print("  A yellow starts at:", next(
     e.time for e in qr_exact_result.log if e.phase == "A_YELLOW"
 ), "(expected 10)")
 
-# QR: An A2 departure planned for 11 is canceled when green ends at 10.
+# QR: A2 is scheduled for second 11. With THREE cars waiting on B,
+# B's queue exceeds A's by two at the check at second 10.
+# Therefore A green ends at 10, and A2 must wait for the next green.
 qr_later_cars = [
     Arrival(9, "A", "A1"), Arrival(9, "A", "A2"),
-    Arrival(1, "B", "B1")
+    Arrival(1, "B", "B1"), Arrival(1, "B", "B2"),
+    Arrival(1, "B", "B3")
 ]
 qr_later_result = QueueResponsiveDES(
     QueueResponsivePlan(), two_seconds
@@ -59,7 +62,7 @@ print("\nQR later-departure hand check:")
 print("  A yellow starts at:", next(
     e.time for e in qr_later_result.log if e.phase == "A_YELLOW"
 ), "(expected 10)")
-print("  A2 exits at:", qr_later_result.departures["A2"], "(expected 34)")
+print("  A2 exits at:", qr_later_result.departures["A2"], "(expected 30)")
 
 print("\nUPDATED PAIRED WEBSTER VS QR PILOT")
 print("Moderate 350/350 vehicles/hour; 30 replications per CV")
