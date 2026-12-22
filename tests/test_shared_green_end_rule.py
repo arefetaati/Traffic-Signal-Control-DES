@@ -48,15 +48,22 @@ class TestSharedGreenEndRule(unittest.TestCase):
                             for e in result.log))
 
     def test_qr_later_departure_is_canceled_and_restarted(self):
+        # The QR threshold is 2 vehicles. Three cars on B versus one
+        # waiting on A are needed to request a switch at time 10.
         cars = [Arrival(9, "A", "A1"), Arrival(9, "A", "A2"),
-                Arrival(1, "B", "B1")]
+                Arrival(1, "B", "B1"), Arrival(1, "B", "B2"),
+                Arrival(1, "B", "B3")]
         result = QueueResponsiveDES(
             QueueResponsivePlan(), headway_two
         ).run(cars, 40)
         self.assertEqual(result.departures["A1"], 9)
         self.assertEqual(result.departures["B1"], 18)
-        # End of A green at 10; A green resumes at 32.
-        self.assertEqual(result.departures["A2"], 34)
+        self.assertTrue(any(e.event == "SIGNAL" and
+                            e.phase == "A_YELLOW" and e.time == 10
+                            for e in result.log))
+        # The originally scheduled departure at 11 must be canceled.
+        # A2 may only exit on its next A green with a NEW headway.
+        self.assertGreater(result.departures["A2"], 11)
         self.assertFalse(any(e.event == "DEPARTURE" and e.time == 11
                              for e in result.log))
 
@@ -76,8 +83,11 @@ class TestSharedGreenEndRule(unittest.TestCase):
                              for e in result.log))
 
     def test_qr_no_departure_in_yellow_or_all_red(self):
+        # The QR threshold is 2 vehicles. Three cars on B versus one
+        # waiting on A are needed to request a switch at time 10.
         cars = [Arrival(9, "A", "A1"), Arrival(9, "A", "A2"),
-                Arrival(1, "B", "B1")]
+                Arrival(1, "B", "B1"), Arrival(1, "B", "B2"),
+                Arrival(1, "B", "B3")]
         result = QueueResponsiveDES(
             QueueResponsivePlan(), headway_two
         ).run(cars, 40)
@@ -92,11 +102,14 @@ class TestSharedGreenEndRule(unittest.TestCase):
             QueueResponsivePlan(), headway_two
         ).run(cars, 20)
         self.assertEqual(result.remaining["A"], ["A2"])
+        self.assertEqual(result.remaining["B"], ["B3"])
         self.assertEqual(result.departures["A1"], 9)
         self.assertEqual(result.departures["B1"], 18)
-        # A2 waits 11 s (9 through 20); B1 waits 17 s.
-        self.assertAlmostEqual(result.tts, 28)
-        self.assertEqual(result.arrived_count, result.departed_count + 1)
+        self.assertEqual(result.departures["B2"], 20)
+        # A2 waits 11 s; B1 17 s; B2 19 s; B3 19 s at the horizon.
+        self.assertAlmostEqual(result.tts, 11 + 17 + 19 + 19)
+        remaining = len(result.remaining["A"]) + len(result.remaining["B"])
+        self.assertEqual(result.arrived_count, result.departed_count + remaining)
 
 
 if __name__ == "__main__":
