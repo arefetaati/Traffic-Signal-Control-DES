@@ -42,9 +42,9 @@ class TestQueueResponsiveDES(unittest.TestCase):
         self.assertEqual(result.departures["B1"], 18)
         self.assertEqual(result.tts, 17)
 
-    def test_queued_car_finishes_before_green_switch(self):
-        # A2 cannot leave before second 11, even though the controller
-        # requests a switch at second 10.
+    def test_queued_car_later_than_switch_is_restarted(self):
+        # A1 leaves at 9; A2 is scheduled for 11.
+        # When B is waiting, A yellow starts at 10: A2 cannot exit at 11.
         cars = [
             Arrival(9, "A", "A1"),
             Arrival(9, "A", "A2"),
@@ -52,14 +52,13 @@ class TestQueueResponsiveDES(unittest.TestCase):
             Arrival(1, "B", "B2"),
             Arrival(1, "B", "B3"),
         ]
-        # A1 leaves at 9; A2 is scheduled for 11.
-        result = self.simulation.run(cars, 24)
-        self.assertEqual(result.departures["A2"], 11)
+        result = self.simulation.run(cars, 40)
+        self.assertEqual(result.departures["A2"], 34)
         yellow_times = [event.time for event in result.log
                         if event.event == "SIGNAL" and
                         event.phase == "A_YELLOW"]
-        self.assertEqual(yellow_times[0], 11)
-        self.assertEqual(result.departures["B1"], 19)
+        self.assertEqual(yellow_times[0], 10)
+        self.assertEqual(result.departures["B1"], 18)
 
     def test_maximum_green_switches_with_backlog(self):
         # There is always a long queue on A. One B car waits at red.
@@ -72,9 +71,9 @@ class TestQueueResponsiveDES(unittest.TestCase):
         yellow_times = [event.time for event in result.log
                         if event.event == "SIGNAL" and
                         event.phase == "A_YELLOW"]
-        # A car was already scheduled to leave at 62.
-        self.assertEqual(yellow_times[0], 62)
-        self.assertEqual(result.departures["B1"], 70)
+        # A later departure scheduled at 62 must not extend the green.
+        self.assertEqual(yellow_times[0], 60)
+        self.assertEqual(result.departures["B1"], 68)
 
     def test_no_vehicle_disappears_and_tts_is_correct(self):
         cars = [
