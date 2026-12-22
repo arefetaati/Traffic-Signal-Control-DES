@@ -1,0 +1,83 @@
+# Research Report Draft — Simulation Methodology and Fixed-Time Design
+
+**Status:** Working draft for the final academic report. Values and assumptions are provisional. The main comparative results are not yet available.
+
+## English
+
+### 1. Discrete-Event Simulation Framework
+
+We developed a Python discrete-event simulation (DES) of an isolated, two-phase signalized intersection with two conflicting approaches, A and B. Vehicles are entities. Each approach has a first-in, first-out (FIFO), unbounded point queue. Events include vehicle arrivals, completed departures, and traffic-signal phase changes. The model tracks the active phase, queue contents, scheduled departures, elapsed time, and vehicle-level exit times. An event list processes events in chronological order.
+
+Total time spent (TTS), the primary performance measure, is the integral of the total number of waiting vehicles over the simulation horizon. Vehicles remaining at the end contribute waiting time up to the horizon, rather than being discarded. TTS therefore represents time spent in the modeled queues, not full intersection travel time.
+
+### 2. Vehicle Arrival and Discharge Models
+
+The initial stationary scenarios use independent Poisson arrival processes on A and B. Arrival rates are specified in vehicles per hour; exponential interarrival times are generated using seeded pseudo-random streams.
+
+The theoretical mean discharge headway is 2 seconds. We examine CV values of 0, 0.15, 0.30, and 0.50. CV = 0 uses constant 2-second headways. Positive CV values use lognormal distributions with the same theoretical mean but different dispersions.
+
+A car reaching an empty green queue may depart immediately if the required spacing from the preceding departure has elapsed. A queued car must satisfy its sampled headway. An incomplete departure at green termination is canceled; on a later green the car uses a **fresh** headway. The model does not carry partial service across red.
+
+### 3. Fixed-Time and Queue-Responsive Controllers
+
+The first fixed-time pilot used preassigned 14-second greens for both approaches with 5-second yellow and 1-second all-red intervals per phase. This was initially a verification benchmark, not an independently derived Webster plan.
+
+The fixed-time design is now computed from predeclared scenario demand using the approximate Webster formula `C0 = (1.5L + 5)/(1 - Y)`, where `Y = q_A/s_A + q_B/s_B`. The current prototype assumes nominal saturation flows `s_A = s_B = 1800 vehicles/hour`, total cycle lost time `L = 12 seconds` equal to both modeled clearance intervals, and no additional startup lost time. The cycle is rounded upward to a multiple of five seconds. The remaining displayed green is divided in proportion to the two critical flow ratios. These are simplifying assumptions that require further methodological assessment.
+
+For design demands (A, B) of (350, 350), (700, 700), and (650, 250) vehicles/hour, respectively, the resulting cycle lengths are 40, 105, and 50 seconds. The green splits (A, B) are (14, 14), (46.5, 46.5), and approximately (27.44, 10.56) seconds. The 14-second pilot happens to coincide with this provisional Webster result for moderate balanced demand; this coincidence does not turn all earlier fixed-time experiments into a general Webster comparison.
+
+The Queue-Responsive (QR) pilot checks both queues once per second, uses a 10-second minimum green, a 60-second conditional maximum threshold, and a two-vehicle opposing-queue difference threshold. It does not switch while the opposing queue is empty. If a change is requested during a scheduled departure, that departure is completed before yellow begins. The QR design remains preliminary.
+
+### 4. Verification, Pilot Studies, and Sensitivity
+
+We checked deterministic vehicle examples, queue conservation, headway generation, event ties, idle-queue departures, and the area-under-queue calculation of TTS. Repeated fixed-time pilot runs with 30, 100, and 200 replications examined the stability of estimated mean TTS, sample standard deviation, and approximate confidence intervals.
+
+A strict versus inclusive green-end experiment demonstrated that exact departure-time ties can substantially affect the deterministic-headway case. The study therefore records this as a modeling sensitivity, rather than attributing every performance difference to headway variability. The original strict ordering and restart-only headway rule remain the baseline. The proposed pause-and-resume discharge convention was not adopted.
+
+The present confidence intervals use `mean ± 1.96 × sample_SD / sqrt(n)` as a pilot normal approximation. A Student-t interval and assumption checks should be considered for the final analysis. Software verification is not equivalent to validation with observed intersection data; no field validation is claimed.
+
+### 5. Planned Comparative Experiments
+
+The main study will compare Webster-style fixed-time and QR controllers under four demand scenarios and four headway CV levels. With two controllers, this gives 32 experimental design conditions. Paired independent replications will reuse the same arrival realization within each controller pair and produce new arrivals in each subsequent replication.
+
+The time-varying scenario needs a predeclared offline fixed-time design rule, as well as a specified demand profile and observation horizon. Final outcomes will include TTS, remaining queue, throughput, distributional variability, confidence intervals, and the probability that QR TTS exceeds Webster TTS. No final superiority claim is made before these comparisons.
+
+## فارسی
+
+### ۱. چارچوب شبیه‌سازی رویدادگسسته
+
+ما یک شبیه‌سازی رویدادگسسته با پایتون برای تقاطعی منفرد، با دو فاز چراغ و دو مسیر متعارض A و B توسعه دادیم. خودروها موجودیت‌های مدل هستند. هر مسیر یک صف نقطه‌ای نامحدود با ترتیب ورود و خروج یکسان دارد. رویدادها شامل ورود خودرو، تکمیل خروج و تغییر فاز چراغ هستند. مدل فاز فعال، محتوای صف‌ها، خروج‌های برنامه‌ریزی‌شده، زمان سپری‌شده و زمان خروج هر خودرو را نگه می‌دارد. فهرست رویدادها، رویدادها را به ترتیب زمانی پردازش می‌کند.
+
+زمان کل سپری‌شده یا TTS، معیار اصلی عملکرد، برابر انتگرال تعداد کل خودروهای منتظر طی افق شبیه‌سازی است. خودروهای باقی‌مانده در پایان نیز تا همان لحظه در محاسبه زمان انتظار مشارکت دارند و حذف نمی‌شوند. بنابراین TTS زمان سپری‌شده در صف‌های مدل است، نه کل زمان سفر از تقاطع.
+
+### ۲. مدل‌های ورود و تخلیه خودرو
+
+سناریوهای ایستای اولیه از فرایندهای ورود پواسون مستقل در مسیرهای A و B استفاده می‌کنند. نرخ ورود برحسب خودرو در ساعت تعیین می‌شود و فاصله‌های زمانی ورود با توزیع نمایی و جریان‌های شبه‌تصادفی دارای بذر مشخص تولید می‌شوند.
+
+میانگین نظری فاصله زمانی خروج خودروها ۲ ثانیه است. مقادیر CV برابر ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ بررسی می‌شوند. برای CV برابر صفر، فاصله خروج همواره ۲ ثانیه است. برای CVهای مثبت، از توزیع‌های لگ‌نرمال با میانگین نظری یکسان و پراکندگی متفاوت استفاده می‌شود.
+
+خودرویی که هنگام سبز بودن چراغ به صف خالی برسد، در صورت رعایت فاصله لازم از خروج قبلی، می‌تواند بلافاصله عبور کند. خودروی موجود در صف باید فاصله خروج نمونه‌گیری‌شده را رعایت کند. اگر خروجی تا پایان سبز تکمیل نشود، لغو خواهد شد و خودرو در سبز بعدی یک فاصله خروج **تازه** دریافت می‌کند. مدل بخشی از سرویس را از یک چراغ قرمز به چراغ سبز بعدی منتقل نمی‌کند.
+
+### ۳. کنترلرهای زمان‌ثابت و واکنش‌گرا به صف
+
+اولین آزمایش زمان‌ثابت از سبز ۱۴ ثانیه‌ای ازپیش‌تعیین‌شده برای هر دو مسیر، زرد ۵ ثانیه‌ای و تمام‌قرمز ۱ ثانیه‌ای پس از هر فاز استفاده کرد. این طرح ابتدا مبنایی برای بررسی صحت مدل بود، نه یک برنامه مستقل محاسبه‌شده با روش Webster.
+
+اکنون طراحی زمان‌ثابت با استفاده از تقاضای ازپیش‌تعیین‌شده هر سناریو و فرمول تقریبی Webster یعنی `C0 = (1.5L + 5)/(1 - Y)` محاسبه می‌شود که در آن `Y = q_A/s_A + q_B/s_B` است. نمونه اولیه، جریان اشباع اسمی هر مسیر را ۱۸۰۰ خودرو در ساعت، مجموع زمان تلف‌شده سیکل را ۱۲ ثانیه برابر دو بازه تخلیه و زمان تلف‌شده اضافی شروع حرکت را صفر فرض می‌کند. طول سیکل رو به بالا و به مضرب پنج ثانیه گرد می‌شود. زمان سبز نمایشی باقی‌مانده متناسب با نسبت جریان‌های بحرانی بین دو مسیر تقسیم می‌شود. این فرضیات ساده‌ساز هستند و به ارزیابی روش‌شناختی بیشتر نیاز دارند.
+
+برای تقاضاهای طراحی (A, B) به‌ترتیب برابر (۳۵۰، ۳۵۰)، (۷۰۰، ۷۰۰) و (۶۵۰، ۲۵۰) خودرو در ساعت، طول سیکل‌ها برابر ۴۰، ۱۰۵ و ۵۰ ثانیه می‌شوند. تقسیم سبز (A, B) به‌ترتیب برابر (۱۴، ۱۴)، (۴۶٫۵، ۴۶٫۵) و تقریباً (۲۷٫۴۴، ۱۰٫۵۶) ثانیه است. آزمایش اولیه ۱۴ ثانیه‌ای اتفاقاً با نتیجه مقدماتی Webster برای تقاضای متعادل متوسط منطبق می‌شود؛ این انطباق به معنای تبدیل تمام آزمایش‌های قدیمی زمان‌ثابت به مقایسه عمومی Webster نیست.
+
+نمونه اولیه کنترلر واکنش‌گرا به صف، هر ثانیه هر دو صف را بررسی می‌کند، حداقل سبز ۱۰ ثانیه، آستانه حداکثر مشروط ۶۰ ثانیه و آستانه اختلاف صف مقابل برابر ۲ خودرو دارد. وقتی صف مقابل خالی باشد، تغییر فاز انجام نمی‌دهد. اگر حین یک خروج برنامه‌ریزی‌شده درخواست تغییر صادر شود، آن خروج قبل از شروع زرد تکمیل می‌شود. طراحی این کنترلر همچنان مقدماتی است.
+
+### ۴. بررسی صحت، آزمایش‌های اولیه و حساسیت
+
+ما مثال‌های قطعی خودروها، بقای تعداد خودرو در صف، تولید فاصله‌های خروج، برابری زمان رویدادها، عبور هنگام خالی بودن صف و محاسبه TTS با مساحت زیر نمودار صف را بررسی کردیم. اجرای تکراری آزمایش زمان‌ثابت با ۳۰، ۱۰۰ و ۲۰۰ تکرار، پایداری تخمین میانگین TTS، انحراف معیار نمونه و بازه‌های اطمینان تقریبی را بررسی کرد.
+
+آزمایش پایان سبز با قوانین سخت‌گیرانه و مجاز بودن خروج در لحظه مرزی نشان داد تساوی دقیق زمان خروج با پایان سبز می‌تواند بر حالت فاصله خروج قطعی تأثیر زیادی داشته باشد. بنابراین این مسئله را یک حساسیت مدل‌سازی ثبت می‌کنیم و تمام اختلاف‌های عملکرد را به تغییرپذیری فاصله خروج نسبت نمی‌دهیم. ترتیب سخت‌گیرانه اولیه و قانون شروع مجدد سرویس، مبنای مدل باقی می‌مانند. روش پیشنهادی توقف و ادامه سرویس پذیرفته نشد.
+
+بازه‌های اطمینان فعلی از رابطه `mean ± 1.96 × sample_SD / sqrt(n)` به‌عنوان تقریب نرمال آزمایش اولیه استفاده می‌کنند. برای تحلیل نهایی باید بازه مبتنی بر توزیع t استیودنت و بررسی فرضیات در نظر گرفته شود. بررسی صحت نرم‌افزار معادل اعتبارسنجی با داده مشاهده‌شده تقاطع نیست و ادعای اعتبارسنجی میدانی نداریم.
+
+### ۵. آزمایش‌های مقایسه‌ای برنامه‌ریزی‌شده
+
+پژوهش اصلی، کنترلر زمان‌ثابت مبتنی بر Webster و کنترلر واکنش‌گرا به صف را در چهار سناریوی تقاضا و چهار سطح CV مقایسه خواهد کرد. با دو کنترلر، ۳۲ وضعیت آزمایشی خواهیم داشت. تکرارهای مستقل جفت‌شده، در هر جفت کنترلر از یک نمونه ورود یکسان استفاده می‌کنند و در تکرار بعدی ورودهای تازه تولید می‌شوند.
+
+برای سناریوی تقاضای متغیر با زمان، باید قانون طراحی آفلاین و ازپیش‌تعیین‌شده کنترلر زمان‌ثابت، نمایه تقاضا و افق مشاهده مشخص شوند. خروجی‌های نهایی شامل TTS، صف باقی‌مانده، توان عبوری، تغییرپذیری توزیعی، بازه‌های اطمینان و احتمال بیشترشدن TTS کنترلر QR نسبت به Webster خواهند بود. پیش از این مقایسه‌ها هیچ ادعای نهایی درباره برتری یک کنترلر مطرح نمی‌شود.
