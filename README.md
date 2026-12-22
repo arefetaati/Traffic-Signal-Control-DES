@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES, Poisson arrivals, and headway generator are connected. A first queue-responsive DES controller has now been implemented separately from fixed-time, with eight new initial tests (69 tests defined across eleven stages). The QR implementation is **pending independent execution and verification in PyCharm**. The final paired controller comparison has **not yet been completed**.
+**Status:** The fixed-time DES, Poisson arrivals, headway generator, and first queue-responsive DES controller are implemented. A separate Webster-style demand-based signal designer now computes the fixed-time plans for the preliminary Moderate, High, and Asymmetric scenarios. The repository defines 80 tests across twelve stages; 11 Webster calculation tests passed in an independent local unit check, while the full integrated suite still needs verification in PyCharm. The final paired QR-versus-Webster comparison is **not yet completed**.
 
 ## Overview
 
@@ -34,6 +34,8 @@ The central experimental variable is the **coefficient of variation (CV)** of di
 - [Stage 9: Strict versus inclusive green-end boundaries](docs/09_green_end_sensitivity.md) — see [two-vehicle demo](examples/green_end_sensitivity_demo.py) and [5 new tests](tests/test_green_end_sensitivity.py).
 - [Stage 10: 100 paired replications under both boundary rules](docs/10_green_end_replications.md) — see [demo](examples/green_end_replications_demo.py), [6 tests](tests/test_green_end_replications.py), and optional settings in [replication code](src/replication_experiment.py).
 - [Stage 11: First Queue-Responsive controller](docs/11_queue_responsive_controller.md) — see [QR simulator](src/queue_responsive_engine.py), [one-hour demo](examples/queue_responsive_demo.py), and [8 new tests](tests/test_queue_responsive_engine.py).
+- [Stage 12: Demand-based Webster-style fixed-time plan](docs/12_webster_fixed_time.md) — see [Webster design function](src/webster_controller.py), [demo](examples/webster_demo.py), and [11 tests](tests/test_webster_controller.py).
+- [Research report draft: English and Persian](docs/report_methodology_draft.md) — evolving methodology text organized for the final academic report.
 
 Stage 2 generates and displays arrivals separately. Stage 3 passes those same arrivals into the fixed-time DES: with seeds 1234 and 5678, the one-hour example generates 688 vehicles, records 683 departures, leaves 5 vehicles waiting, and gives TTS = 9,765.80 vehicle-seconds. This is **one demonstration run**, not a final controller comparison. All new Python code uses beginner-friendly comments and standard-library modules.
 
@@ -162,7 +164,7 @@ The study does not currently claim field validation, calibrated forecasts, or co
 
 - [x] Define the research objective and three research questions
 - [x] Specify a conceptual two-approach DES model
-- [x] Develop preliminary Webster signal timings
+- [x] Develop and unit-test preliminary Webster-style signal timings for three constant-demand scenarios
 - [x] Specify a provisional queue-responsive switching policy
 - [x] Work through the deterministic seven-vehicle verification example
 - [x] Design preliminary finite-green capacity and boundary-sensitivity diagnostics
@@ -177,9 +179,11 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Compare strict/inclusive green-end rules with 100 paired replications per CV (61 tests defined)
 - [ ] Review alternative idle-spacing and interrupted-service rules before final scientific interpretation
 - [x] Implement initial separate Queue-Responsive controller with min/max green, queue thresholds, and service completion
-- [ ] Run and validate the QR unit tests and manual event traces before paired comparisons
+- [x] Run the eight QR unit tests and one-hour demonstration in PyCharm (user-confirmed execution)
+- [ ] Check the complete integrated test suite after adding Webster design
 - [x] Run a preliminary 30-replication fixed-time CV pilot
 - [x] Compare TTS mean, SD, and CI width for 30, 100, and 200 replications (50 tests total)
+- [x] Start bilingual English/Persian methodology report draft alongside code development
 - [ ] Finalize simulation horizon and replication count after sensitivity studies
 - [ ] Run the full factorial simulation comparison
 - [ ] Analyze RQ1–RQ3 with uncertainty intervals and sensitivity checks
