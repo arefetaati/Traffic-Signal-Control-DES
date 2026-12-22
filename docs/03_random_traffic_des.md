@@ -25,13 +25,14 @@ The signal cycle is 14 + 5 + 1 + 14 + 5 + 1 = **40 seconds**. The vehicle arriva
 
 ## 3. How It Works
 
-The simple Python file [random_traffic_des_demo.py](../examples/random_traffic_des_demo.py) implements five steps:
+The simple Python file [random_traffic_des_demo.py](../examples/random_traffic_des_demo.py) implements six steps:
 
 1. **Set inputs:** One hour, 350 vehicles/hour on each road.
 2. **Generate vehicles:** Call `generate_poisson_arrivals()` separately for A and B using seeds 1234 and 5678. The sample contains 351 A vehicles and 337 B vehicles.
 3. **Prepare the signal:** Define `FixedTimePlan(green_a=14, green_b=14)`; use a constant 2-second headway function.
 4. **Run the engine:** Pass `cars_a + cars_b` to `FixedTimeDES.run(all_cars, horizon)`. The engine itself orders events by time, so the two input lists do not have to be merged manually in chronological order.
-5. **Print results:** Show arrivals, departures, remaining cars, TTS, a vehicle-level example, and the first 12 **processed** events (the event log).
+5. **Print results:** Show arrivals, departures, remaining cars, TTS, and the first car on each approach.
+6. **Trace the first 50 seconds:** Print all processed events during the first 50 seconds, with the queue length on each approach after every event.
 
 ### What happens to the first A vehicle?
 
@@ -68,7 +69,28 @@ A1 arrived at 34.92 departed at 42.0 waited 7.08 seconds
 B1 arrived at 10.85 departed at 22.0 waited 11.15 seconds
 ```
 
-The event log then shows the first 12 events that have already occurred. It is **not** the Future Event List of events waiting to occur.
+The event log then shows events from the **first 50 seconds** that have already occurred. It is **not** the Future Event List of events waiting to occur.
+
+### Understanding the event trace
+
+The example uses this simple code to inspect the beginning of the simulation:
+
+```python
+# Step 6: Inspect what happened during the first 50 seconds.
+# Each event shows the queue lengths AFTER it happens.
+print("Events during the first 50 seconds:")
+for event in result.log:
+    if event.time > 50:
+        break
+    print(round(event.time, 2), event.event,
+          event.detail,
+          "Queue A:", event.queue_a,
+          "Queue B:", event.queue_b)
+```
+
+Important: `result.log` is the **record of processed events**, while `event_list` inside the simulation engine is the **list of future scheduled events**.
+
+In the first 50 seconds, B1 and B2 arrive while B is red, and A1 arrives while A is red. For example, A1 joins queue A near 34.92 seconds, A turns green at 40 seconds, and A1 departs at 42 seconds. Its contribution to TTS is approximately `42 - 34.92 = 7.08` vehicle-seconds.
 
 ### How to interpret TTS
 
