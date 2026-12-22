@@ -1,7 +1,8 @@
 """A beginner-friendly queue-responsive traffic signal simulation.
 
 The controller checks queue lengths once per second while a light is green.
-It never interrupts a car that already has a scheduled departure.
+At the decision boundary, departures at the exact time happen first.
+Departures scheduled later are canceled and restart at a future green.
 """
 
 from collections import deque
@@ -58,14 +59,15 @@ class QueueResponsiveDES:
         queues = {"A": deque(), "B": deque()}
         phase = "A_GREEN"
         green_started = 0.0
-        switch_requested = False
-
-        # A pending departure belongs to a waiting car already being served.
+        # A pending departure is an exit scheduled for a future time.
         pending = {"A": False, "B": False}
+        # Versions let us ignore canceled departures without removing heap items.
+        version = {"A": 0, "B": 0}
         next_free_time = {"A": None, "B": None}
 
-        # If two events happen together, check queues AFTER arrivals/exits.
-        priority = {"signal": 0, "departure": 1, "arrival": 2, "check": 3}
+        # Inclusive green end: already due departures happen BEFORE a check.
+        # A phase change happens BEFORE a newly arriving car at that time.
+        priority = {"departure": 0, "signal": 1, "check": 2, "arrival": 3}
         event_list = []
         event_order = count()
 
@@ -95,31 +97,29 @@ class QueueResponsiveDES:
             # Start serving a waiting car only when that road is green.
             if phase != road + "_GREEN" or pending[road] or not queues[road]:
                 return
-            if switch_requested:
-                return
-
             if next_free_time[road] is None:
                 next_free_time[road] = time + sample(road)
 
             departure_time = max(time, next_free_time[road])
-            schedule(departure_time, "departure", road)
+            schedule(departure_time, "departure", (road, version[road]))
             pending[road] = True
 
         def begin_yellow(time):
-            # This is called only when there is no unfinished crossing.
-            nonlocal phase, switch_requested
+            # End green NOW. Cancel any exit scheduled for a later time.
+            # Due departures at exactly this time were already processed.
+            nonlocal phase
             road = phase[0]
+            version[road] += 1
+            pending[road] = False
             phase = road + "_YELLOW"
             next_free_time[road] = None
-            switch_requested = False
             record(time, "SIGNAL", "Change to " + phase)
             schedule(time + self.plan.yellow, "signal")
 
         def begin_green(time, road):
-            nonlocal phase, green_started, switch_requested
+            nonlocal phase, green_started
             phase = road + "_GREEN"
             green_started = time
-            switch_requested = False
             next_free_time[road] = None
             record(time, "SIGNAL", "Change to " + phase)
 
@@ -172,7 +172,7 @@ class QueueResponsiveDES:
                 spacing_ok = (next_free_time[road] is None or
                               time >= next_free_time[road])
 
-                if green and empty and spacing_ok and not switch_requested:
+                if green and empty and spacing_ok:
                     departures[car.vehicle_id] = time
                     sojourns[car.vehicle_id] = 0.0
                     record(time, "FREE_FLOW", car.vehicle_id + " exits immediately")
@@ -183,22 +183,23 @@ class QueueResponsiveDES:
                     schedule_departure(road, time)
 
             elif kind == "departure":
-                road = information
+                road, event_version = information
+                # Ignore exits invalidated by an earlier phase change.
+                if event_version != version[road] or phase != road + "_GREEN":
+                    continue
                 pending[road] = False
                 car = queues[road].popleft()
                 departures[car.vehicle_id] = time
                 sojourns[car.vehicle_id] = time - car.time
                 record(time, "DEPARTURE", car.vehicle_id + " exits queue")
 
-                # Finish this car before obeying a requested phase change.
-                if switch_requested:
-                    begin_yellow(time)
-                else:
-                    next_free_time[road] = time + sample(road)
-                    schedule_departure(road, time)
+                # Keep the ordinary headway rule. A check at this same time
+                # will run next and can cancel a later scheduled departure.
+                next_free_time[road] = time + sample(road)
+                schedule_departure(road, time)
 
             elif kind == "check":
-                if not phase.endswith("_GREEN") or switch_requested:
+                if not phase.endswith("_GREEN"):
                     continue
 
                 road = phase[0]
@@ -222,11 +223,10 @@ class QueueResponsiveDES:
 
                 if can_switch and should_switch:
                     record(time, "REQUEST", road + " requests phase change")
-                    if pending[road]:
-                        # Wait until this car has finished leaving.
-                        switch_requested = True
-                    else:
-                        begin_yellow(time)
+                    # Both controllers use the same inclusive end rule:
+                    # a departure at time 'time' finished before this check,
+                    # while a future scheduled departure must be restarted.
+                    begin_yellow(time)
                 else:
                     # Check the queues again one second later.
                     schedule(time + self.plan.check_interval, "check")
