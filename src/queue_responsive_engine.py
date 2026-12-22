@@ -23,7 +23,18 @@ class QueueResponsivePlan:
     yellow: float = 5.0
     all_red: float = 1.0
 
+    # Leave this off to keep the original two-car rule.
+    use_relative_rule: bool = False
+
+    def other_queue_is_larger(self, active, other):
+        if self.use_relative_rule:
+            # Example: 15 waiting opposite 10 is exactly 50% more.
+            return other >= 1.5 * active
+        return other - active >= self.queue_difference
+
     def __post_init__(self):
+        if type(self.use_relative_rule) is not bool:
+            raise ValueError("use_relative_rule must be True or False")
         times = [self.min_green, self.max_green, self.check_interval,
                  self.yellow, self.all_red]
         if any(not isfinite(x) or x <= 0 for x in times):
@@ -217,7 +228,7 @@ class QueueResponsiveDES:
                 # green has reached the maximum threshold.
                 should_switch = (
                     current_queue == 0 or
-                    other_queue - current_queue >= self.plan.queue_difference or
+                    self.plan.other_queue_is_larger(current_queue, other_queue) or
                     elapsed_green >= self.plan.max_green
                 )
 
