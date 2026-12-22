@@ -41,7 +41,7 @@ Event ordering for QR is `departure -> signal -> check -> arrival` on exact time
 | Webster: cars A1,A2 at 12 s, headway 2 s, A green ends 14 s | A2 exits at **14 s** (inclusive); TTS = **2** |
 | Webster: same cars, headway 3 s | A2 would exit at 15 s; canceled and exits at **43 s** on a later green |
 | QR: A1,A2 at 8 s and B1 at 1 s, headway 2 s | A2 exits at **10 s**, immediately before A yellow starts at **10 s** |
-| QR: A1,A2 at 9 s and B1 at 1 s, headway 2 s | A2's scheduled exit at 11 s is canceled; A yellow at **10 s**; A2 departs at **34 s** |
+| QR: A1,A2 at 9 s and B1,B2,B3 at 1 s, headway 2 s | A2's scheduled exit at 11 s is canceled; A yellow at **10 s**; A2 departs at **34 s** |
 | QR: continuous A backlog; B demand waiting, max threshold 60 s | A yellow begins at **60 s**, not 62 s |
 
 Run the worked examples and updated matched pilot from the repository root:
@@ -50,7 +50,20 @@ Run the worked examples and updated matched pilot from the repository root:
 python -m examples.shared_green_end_demo
 ```
 
-The old Stage 13 paired numerical results are retained as a **historical pilot with different green-end assumptions**; they are **not applicable to this new shared-rule run**. Do not reuse the old reported means or confidence intervals as Stage 14 outcomes.
+The old Stage 13 paired numerical results are retained as a **historical pilot with different green-end assumptions**; they are **not applicable to this new shared-rule run**.
+
+### User-executed Stage 14 paired pilot results
+
+The user provided the PyCharm console output for **30 replications per CV** with the agreed shared rule. TTS is measured in vehicle-seconds. Confidence intervals are the existing approximate 95% intervals of the **mean paired difference** (QR - Webster).
+
+| CV | Mean Webster TTS | Mean QR TTS | Mean difference | Approx. 95% CI | QR worse |
+| --- | ---: | ---: | ---: | --- | --- |
+| 0.00 | 9275.56 | 7789.30 | -1486.27 | [-1706.63, -1265.90] | 0 / 30 |
+| 0.15 | 9693.03 | 7991.08 | -1701.95 | [-1952.18, -1451.72] | 0 / 30 |
+| 0.30 | 9763.29 | 7954.72 | -1808.57 | [-2032.52, -1584.62] | 0 / 30 |
+| 0.50 | 10105.20 | 8061.36 | -2043.84 | [-2232.70, -1854.98] | 0 / 30 |
+
+QR mean TTS is lower by approximately **16.0%, 17.6%, 18.5%, and 20.2%** across these four pilot settings. The reported intervals for the mean paired difference are fully negative in the synthetic moderate scenario. **Do not interpret the observed 0/30 QR-worse counts as a true probability of zero.** The complete methodological comparison still needs additional demand scenarios and sensitivity/validation work.
 
 ## Verification
 
@@ -67,7 +80,7 @@ python -m unittest tests.test_paired_controller_experiment -v
 python -m unittest discover -s tests -v
 ```
 
-Stage 14 adds seven tests to the previous 89, for **96 defined test methods**. Passing results are **not yet confirmed** and should be verified in PyCharm.
+Stage 14 adds seven tests to the previous 89, for **96 defined test methods**. The user confirmed in PyCharm that **all 96 tests passed (Ran 96 tests; OK)**. The demonstration's later-departure example initially included only one opposing car, which did not satisfy the two-vehicle queue-difference trigger. Its fixture was corrected to include three B vehicles, matching the hand-checked 10-second switch and 34-second A2 exit.
 
 ## Limitations and next steps
 
