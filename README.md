@@ -34,7 +34,7 @@ python -m pip install "matplotlib>=3.6"
 python -m examples.plot_final_results
 ```
 
-The existing suite contains **109 tests**. The final comparison runs **4,800 simulations** across four demand scenarios, four CV levels, 100 matched replications and three controllers. For a quick two-replication check under moderate demand, run `python -m src.paired_controller_experiment`.
+The suite contains **124 tests** (109 original and 15 sensitivity checks). The final comparison runs **4,800 simulations** across four demand scenarios, four CV levels, 100 matched replications and three controllers. For a quick two-replication check under moderate demand, run `python -m src.paired_controller_experiment`.
 
 | Generated locally | Contents |
 | --- | --- |
@@ -43,6 +43,10 @@ The existing suite contains **109 tests**. The final comparison runs **4,800 sim
 | `results/figures/` | Five 300 dpi PNGs and a five-page `traffic_signal_figures.pdf` covering TTS, delay, queue length, TTS reduction and risk. |
 
 The [experiment script](examples/final_comparison_demo.py) replaces both CSVs on each run. The [plotting script](examples/plot_final_results.py) reads only the summary CSV, so figures can be regenerated separately.
+
+## Sensitivity analysis
+
+[Stages 16 and 17](docs/sensitivity_analysis.md) compare the original two-car switching rule with the final policies. The [Stage 17 summary](stage17/summary.csv) contains the green durations and switch counts used in Table 5. These supplementary runs reuse the same traffic samples and are separate from the 4,800 main simulations.
 
 ## Research questions
 
