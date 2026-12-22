@@ -86,7 +86,22 @@ For each CV it prints:
 
 The first Webster result for CV=0 should reproduce the previous Moderate benchmark: **688 arrivals, 683 departures, TTS 9765.80** for the first replication.
 
-**No new 30-run paired performance numbers are asserted in this document until the demo and tests are executed.** The earlier single-run QR versus fixed-time comparison was only a demonstration, not a final scientific conclusion.
+### User-executed pilot results (30 matched replications per CV)
+
+The user ran the Stage 13 script in PyCharm and supplied the console output. TTS and confidence intervals below are transcribed from that output (rounding as printed); each CV contains 30 matched one-hour replications.
+
+| CV | Webster mean TTS | QR mean TTS | Mean paired difference (QR - Webster) | Approx. 95% CI | QR worse |
+| --- | ---: | ---: | ---: | --- | --- |
+| 0.00 | 10294.51 | 7603.22 | -2691.30 | [-3014.47, -2368.13] | 0 / 30 |
+| 0.15 | 9693.03 | 7646.76 | -2046.27 | [-2282.81, -1809.73] | 0 / 30 |
+| 0.30 | 9763.29 | 7665.87 | -2097.42 | [-2308.67, -1886.16] | 0 / 30 |
+| 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 / 30 |
+
+The displayed mean reductions relative to Webster are approximately 26.14%, 21.11%, 21.48%, and 23.42%, respectively. **These are descriptive differences in a provisional pilot, not causal estimates of the advantage of QR.**
+
+All four approximate intervals for the *mean paired difference* are negative under the current simulation assumptions. However, **zero QR-worse outcomes in 30 replications is not proof that the true QR-worse probability is zero**; the approximate rule-of-three upper 95% bound is around 10% for a binomial model with independent replications. More importantly, the two engines still implement different green-end service rules and deterministic-headway ties, so these results are **not a fair, fully harmonized comparison**.
+
+The earlier single-run QR versus fixed-time comparison was only a demonstration, not a final scientific conclusion.
 
 ## 5. Verification
 
@@ -109,7 +124,7 @@ python -m unittest tests.test_paired_controller_experiment -v
 python -m unittest discover -s tests -v
 ```
 
-The project had 80 previously defined tests. Stage 13 adds nine test methods, yielding **89 defined tests**. A successful run must be verified locally before marking the entire suite as passed.
+The project had 80 previously defined tests. Stage 13 adds nine test methods, yielding **89 defined tests**. The user supplied a PyCharm screenshot reporting **9 tests passed, Ran 9 tests, OK, exit code 0** for this module. The full 89-test suite has not been confirmed in this screenshot.
 
 ## 6. Limitations and next steps
 
