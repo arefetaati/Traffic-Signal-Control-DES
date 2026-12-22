@@ -42,6 +42,16 @@ The main study will compare Webster-style fixed-time and QR controllers under fo
 
 The time-varying scenario needs a predeclared offline fixed-time design rule, as well as a specified demand profile and observation horizon. Final outcomes will include TTS, remaining queue, throughput, distributional variability, confidence intervals, and the probability that QR TTS exceeds Webster TTS. No final superiority claim is made before these comparisons.
 
+### 6. Initial Paired Controller Comparison — Moderate Demand (Stage 13)
+
+The initial paired experiment evaluates Webster-style fixed-time control against Queue-Responsive (QR) control under moderate stationary demand of 350 vehicles/hour on each approach. The predeclared Webster plan uses a 40-second cycle with 14-second displayed green on each approach, while QR observes the simulated queues and changes phases according to its proposed decision rule.
+
+For each replication, a single seeded Poisson arrival realization is supplied identically to both controllers. The theoretical mean headway and CV match across controllers, with separate seeded headway generator instances because the controllers can consume different numbers of samples. We study CV values of 0, 0.15, 0.30, and 0.50, initially with 30 replications of a 3600-second horizon per condition.
+
+For each matched replication, the primary comparison is `D = TTS_QR - TTS_Webster`. Negative differences favor QR; positive differences favor Webster. The pilot estimates the mean paired difference and its approximate 95% confidence interval based on the sample standard deviation of these differences. We also count the fraction of runs where QR has greater TTS than Webster as a preliminary empirical reliability indicator.
+
+These results must be interpreted cautiously. The Webster engine uses a strict green-end rule while QR completes a previously scheduled departure before switching, so their service assumptions are not yet fully matched. The deterministic CV=0 case is particularly sensitive to green-ending ties. Results from this initial pilot are **not yet available in the report** and will be recorded after reproducible execution and verification.
+
 ## فارسی
 
 ### ۱. چارچوب شبیه‌سازی رویدادگسسته
@@ -81,3 +91,14 @@ The time-varying scenario needs a predeclared offline fixed-time design rule, as
 پژوهش اصلی، کنترلر زمان‌ثابت مبتنی بر Webster و کنترلر واکنش‌گرا به صف را در چهار سناریوی تقاضا و چهار سطح CV مقایسه خواهد کرد. با دو کنترلر، ۳۲ وضعیت آزمایشی خواهیم داشت. تکرارهای مستقل جفت‌شده، در هر جفت کنترلر از یک نمونه ورود یکسان استفاده می‌کنند و در تکرار بعدی ورودهای تازه تولید می‌شوند.
 
 برای سناریوی تقاضای متغیر با زمان، باید قانون طراحی آفلاین و ازپیش‌تعیین‌شده کنترلر زمان‌ثابت، نمایه تقاضا و افق مشاهده مشخص شوند. خروجی‌های نهایی شامل TTS، صف باقی‌مانده، توان عبوری، تغییرپذیری توزیعی، بازه‌های اطمینان و احتمال بیشترشدن TTS کنترلر QR نسبت به Webster خواهند بود. پیش از این مقایسه‌ها هیچ ادعای نهایی درباره برتری یک کنترلر مطرح نمی‌شود.
+
+### ۶. مقایسه جفت‌شده اولیه کنترلرها — تقاضای متوسط (مرحله ۱۳)
+
+آزمایش جفت‌شده اولیه، کنترل زمان‌ثابت مبتنی بر Webster را در شرایط تقاضای ایستای متوسط، برابر با ۳۵۰ خودرو در ساعت برای هر مسیر، با کنترلر واکنش‌گرا به صف مقایسه می‌کند. برنامه Webster که از پیش طراحی شده است، سیکل ۴۰ ثانیه‌ای و سبز نمایشی ۱۴ ثانیه‌ای در هر مسیر دارد؛ در مقابل، کنترلر QR صف‌های شبیه‌سازی‌شده را مشاهده می‌کند و فازها را بر اساس قانون تصمیم‌گیری پیشنهادی تغییر می‌دهد.
+
+در هر تکرار، یک نمونه ورود پواسون دارای بذر مشخص و یکسان به هر دو کنترلر داده می‌شود. میانگین نظری فاصله خروج و CV در هر دو کنترلر یکسان است، اما از دو نمونه‌ساز جداگانه با بذرهای متناظر استفاده می‌شود؛ زیرا کنترلرها ممکن است تعداد متفاوتی از نمونه‌ها را مصرف کنند. مقادیر CV برابر ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ بررسی می‌شوند و در آزمایش اولیه، برای هر وضعیت ۳۰ تکرار با افق ۳۶۰۰ ثانیه‌ای اجرا می‌شود.
+
+برای هر تکرار جفت‌شده، معیار اصلی مقایسه `D = TTS_QR - TTS_Webster` است. اختلاف منفی به نفع QR و اختلاف مثبت به نفع Webster است. در آزمایش اولیه، میانگین اختلاف‌های جفت‌شده و بازه اطمینان تقریبی ۹۵ درصد بر اساس انحراف معیار نمونه این اختلاف‌ها تخمین زده می‌شود. همچنین سهم تکرارهایی که در آن‌ها TTS کنترلر QR از Webster بیشتر است، به‌عنوان یک شاخص تجربی اولیه از قابلیت اطمینان ثبت می‌شود.
+
+تفسیر این نتایج نیازمند احتیاط است. موتور Webster قانون سخت‌گیرانه پایان سبز را به کار می‌برد، درحالی‌که QR خروج ازپیش‌برنامه‌ریزی‌شده را قبل از تغییر فاز تکمیل می‌کند؛ بنابراین فرضیات سرویس دو موتور هنوز کاملاً یکسان نیستند. حالت قطعی CV برابر صفر به‌ویژه به برابری زمان خروج با پایان سبز حساس است. نتایج این آزمایش اولیه **هنوز در گزارش وارد نشده‌اند** و بعد از اجرای تکرارپذیر و بررسی صحت ثبت خواهند شد.
+
