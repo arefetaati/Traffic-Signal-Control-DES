@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** Methodology development and preliminary diagnostic experiments. The complete traffic simulation and final comparisons have **not yet been implemented or validated**.
+**Status:** Initial fixed-time DES engine verified with nine unit tests; a separate Poisson arrival generator has been implemented with six additional unit tests. The full random-arrival traffic simulation, QR controller, and final comparisons have **not yet been implemented or validated**.
 
 ## Overview
 
@@ -20,6 +20,13 @@ This research investigates how variability in vehicle discharge headways affects
 - **Queue-responsive (QR) control:** A phase-switching policy that responds to the waiting queues on two conflicting approaches.
 
 The central experimental variable is the **coefficient of variation (CV)** of discharge headways. The theoretical mean headway is held constant at **2 seconds**, so the experiment can examine effects of variability while distinguishing nominal saturation flow from service opportunities actually completed within finite green intervals.
+
+## Current beginner-friendly examples
+
+- [Stage 1: DES engine and seven-vehicle verification](docs/01_des_engine_verification.md) — see [manual example](examples/manual_seven_vehicle_demo.py) and [9 tests](tests/test_simulation_engine.py).
+- [Stage 2: Poisson vehicle arrivals](docs/02_poisson_arrivals.md) — see [generator](src/arrival_generator.py), [example](examples/poisson_arrival_demo.py), and [6 tests](tests/test_arrival_generator.py).
+
+Stage 2 currently **generates and displays arrivals only**; it is not yet connected to the intersection engine. All new Python code uses beginner-friendly comments and standard-library modules.
 
 ## Research questions
 
@@ -42,7 +49,7 @@ The reliability question will be evaluated for a **specified observation horizon
 - **Intersection:** Two mutually conflicting approaches, A and B, each represented by an unbounded FIFO point queue.
 - **Signal sequence:** A green → A yellow → all-red → B green → B yellow → all-red, repeating.
 - **Arrivals:** Independent Poisson processes for stationary scenarios; piecewise-constant Poisson rates for the time-varying scenario.
-- **Discharge:** Each eligible stop-line crossing is scheduled after a sampled headway. A new green starts with a fresh headway sample for the first queued vehicle; there is no additional first-vehicle startup penalty.
+- **Discharge:** A vehicle arriving at an empty green queue may cross immediately if enough departure spacing has elapsed. Otherwise, vehicles wait and depart according to sampled headways. A queue waiting through red begins discharge after a fresh headway when green starts; no extra startup penalty is added.
 - **Interrupted discharge:** A crossing not completed before green ends is canceled. The vehicle remains queued and receives a newly sampled headway when its approach next becomes green (**restart rule**).
 - **Clearance:** Provisional yellow = 5 seconds and all-red = 1 second per phase; no stop-line crossings are modeled in these intervals.
 - **Implementation:** Event-scheduling DES with a future-event list, explicit event-tie handling, and queue/flow conservation checks.
@@ -137,7 +144,7 @@ The intended verification suite includes:
 - Checking FIFO, nonnegative queues, and arrival/departure conservation.
 - Rejecting stop-line crossings during yellow/all-red.
 - Testing interrupted departures and the restart rule.
-- Reproducing a manually worked seven-vehicle deterministic example with **84 vehicle-seconds of TTS**, under its stated observation conditions.
+- Reproducing the updated seven-vehicle deterministic example with **49 vehicle-seconds of TTS** under the documented free-flow arrival rule (the earlier 84 vehicle-seconds belonged to a superseded assumption).
 - Running sensitivity checks before interpreting controller performance.
 
 The study does not currently claim field validation, calibrated forecasts, or completed controller-performance findings.
@@ -151,7 +158,9 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Work through the deterministic seven-vehicle verification example
 - [x] Design preliminary finite-green capacity and boundary-sensitivity diagnostics
 - [ ] Publish reproducible diagnostic code and result tables
-- [ ] Implement and unit-test the Python event-scheduling engine
+- [x] Implement and unit-test the Python fixed-time event-scheduling engine (9 tests)
+- [x] Generate and independently test stationary Poisson arrival streams (6 tests)
+- [ ] Connect generated arrivals to the fixed-time DES engine and verify TTS
 - [ ] Implement and verify both controllers
 - [ ] Run pilot experiments and finalize the horizon and replication count
 - [ ] Run the full factorial simulation comparison
@@ -170,7 +179,7 @@ README.md
 .gitignore
 ```
 
-The directory tree describes the **planned organization**; directories and files will be populated incrementally.
+This is the repository's developing structure. The fixed-time engine, manual example, Poisson generator, their tests, and their detailed guides are now available.
 
 ## Research context
 
