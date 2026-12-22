@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES, Poisson arrivals, headway generator, Queue-Responsive controller, and provisional Webster-style signal designer are implemented. Stage 13 now provides a reproducible, 30-replication paired Webster-versus-QR pilot for Moderate demand, with nine new software tests (89 tests defined across thirteen stages). This new pilot has **not yet been executed or verified in PyCharm** and is **not a final controller comparison**, especially because the service-completion rules are not yet fully matched.
+**Status:** The fixed-time DES, Poisson arrivals, headway generator, Queue-Responsive controller, and provisional Webster-style signal designer are implemented. Stage 13 now provides a reproducible, 30-replication paired Webster-versus-QR pilot for Moderate demand, with nine new software tests (89 tests defined across thirteen stages). The user has executed the pilot and confirmed all nine new tests passed in PyCharm; the 30-run results for each CV are recorded in the Stage 13 documentation and bilingual methodology report. It is **not a final controller comparison**, especially because the service-completion rules are not yet fully matched.
 
 ## Overview
 
