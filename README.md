@@ -136,9 +136,3 @@ The earlier examples document the development of the simulation. Some use differ
 - [Research report draft: English and Persian](docs/report_methodology_draft.md) — evolving methodology text organized for the final academic report.
 
 </details>
-
-## Research context
-
-MASc research in Electrical and Computer Engineering at the **University of Ottawa**.
-
-**Supervisor:** Dr. Mohammad Pirani.
