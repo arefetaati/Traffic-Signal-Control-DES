@@ -2,6 +2,12 @@
 
 **Research title:** Impact of Discharge-Headway Variability on the Performance and Reliability of Queue-Responsive Traffic Signal Control: A Discrete-Event Simulation Study
 
+## Stage 17 review branch
+
+[Stage 17 findings](docs/17_relative.md) compare the optional 50% rule with [Stage 16](docs/16_results.md). The original two-car rule remains the default. The relative rule lowered average waiting versus the original under High and Peak demand. Removing the difference trigger produced the lowest average waiting in all 16 simulated conditions.
+
+Run `python -m stage17.run` from this directory to reproduce the [results](stage17/summary.csv). Run `python -m unittest discover -s tests` for all 124 tests.
+
 ## The problem we are studying
 
 At a signalized intersection, vehicles wait in queues and leave one by one when the light turns green. In practice, the time between consecutive departures is **not always the same**, even when its average stays constant. That variability can change how many vehicles pass during a green phase, how queues grow, and how much delay drivers experience.
