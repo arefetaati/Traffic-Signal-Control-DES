@@ -46,7 +46,14 @@ for car in [cars_a[0], cars_b[0]]:
           "departed at", round(result.departures[car.vehicle_id], 2),
           "waited", round(result.sojourns[car.vehicle_id], 2), "seconds")
 
-# The event log shows events that have already been processed.
-print("\nFirst 12 recorded events:")
-for event in result.log[:12]:
-    print(round(event.time, 2), event.event, event.detail, event.phase)
+# Step 6: Inspect what happened during the first 50 seconds.
+# A log entry describes an event that has already happened.
+# Queue A and Queue B show how many vehicles remain AFTER that event.
+print("\nEvents during the first 50 seconds:")
+for event in result.log:
+    if event.time > 50:
+        break
+    print(round(event.time, 2), event.event,
+          event.detail,
+          "Queue A:", event.queue_a,
+          "Queue B:", event.queue_b)
