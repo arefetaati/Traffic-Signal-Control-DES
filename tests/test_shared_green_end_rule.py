@@ -96,8 +96,11 @@ class TestSharedGreenEndRule(unittest.TestCase):
                 self.assertTrue(entry.phase.endswith("_GREEN"))
 
     def test_qr_remaining_count_and_tts_with_canceled_exit(self):
+        # Three B cars ensure the opposite queue exceeds A by two,
+        # so the controller ends A green at time 10.
         cars = [Arrival(9, "A", "A1"), Arrival(9, "A", "A2"),
-                Arrival(1, "B", "B1")]
+                Arrival(1, "B", "B1"), Arrival(1, "B", "B2"),
+                Arrival(1, "B", "B3")]
         result = QueueResponsiveDES(
             QueueResponsivePlan(), headway_two
         ).run(cars, 20)
