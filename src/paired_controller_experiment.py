@@ -1,6 +1,7 @@
 """Compare Webster and Queue-Responsive control with matched traffic arrivals.
 
-Stage 13 is a pilot on Moderate demand (350 vehicles/hour per road).
+Stage 13 used the historical strict baseline. Stage 14 aligns both
+controllers on the inclusive green-end rule with no green extension.
 The final experiment will add more traffic-demand scenarios.
 """
 
@@ -58,8 +59,12 @@ def run_paired_controllers(number_of_runs=30):
                 MEAN_HEADWAY, cv, headway_seed_a, headway_seed_b
             )
 
+            # COMMON GREEN-END RULE: a departure exactly at green end
+            # is allowed. Later departures are canceled and restarted
+            # at that road's next green, under either controller.
             webster_result = FixedTimeDES(
-                webster_plan, webster_headways.sample
+                webster_plan, webster_headways.sample,
+                allow_departure_at_green_end=True
             ).run(all_cars, HORIZON)
 
             qr_result = QueueResponsiveDES(
