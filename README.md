@@ -12,14 +12,14 @@ The Python simulation compares two control strategies at a two-approach intersec
 
 Across all 16 combinations of demand and headway variability, **QR-1 had the lowest mean total time spent in queues (TTS)**. QR-2 reduced mean TTS relative to Webster under moderate, asymmetric and time-varying demand. Under high balanced demand, QR-2 increased mean TTS at every CV.
 
-The following example uses a discharge-headway coefficient of variation (CV) of **0.30**. Values are mean vehicle-seconds over 100 one-hour runs, rounded to the nearest vehicle-second. Lower values mean less waiting.
+**This example shows only one of the four discharge-headway CV levels tested (CV = 0.30).** The first three numeric columns show mean TTS in vehicle-seconds, rounded to the nearest whole number. The last two columns count how often each QR model had higher TTS than Webster in 100 paired one-hour runs.
 
-| Demand | Webster | QR-1 | QR-2 | QR-2 worse than Webster |
-| --- | ---: | ---: | ---: | ---: |
-| Moderate | 9,902 | 7,654 | 8,479 | 0/100 |
-| High | 55,273 | 33,100 | 98,110 | 100/100 |
-| Asymmetric | 14,505 | 11,014 | 12,880 | 9/100 |
-| Time-varying | 49,369 | 15,722 | 35,369 | 9/100 |
+| Demand | Webster | QR-1 | QR-2 | QR-1 worse than Webster | QR-2 worse than Webster |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 9,902 | 7,654 | 8,479 | 0/100 | 0/100 |
+| High | 55,273 | 33,100 | 98,110 | 0/100 | 100/100 |
+| Asymmetric | 14,505 | 11,014 | 12,880 | 0/100 | 9/100 |
+| Time-varying | 49,369 | 15,722 | 35,369 | 0/100 | 9/100 |
 
 QR-1 had higher TTS than Webster in **0 of 100** paired runs in each condition. The 95% Wilson interval for each condition extends from 0% to 3.7%. The observed zero therefore leaves uncertainty about future runs.
 
