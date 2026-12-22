@@ -1,158 +1,311 @@
-# Research Report Draft — Simulation Methodology and Fixed-Time Design
+# Simulation methodology | روش‌شناسی شبیه‌سازی
 
-**Status:** Working academic report draft. Stage 13 historical comparison results and Stage 14 agreed shared-boundary methodology are documented. The user verified all 96 Stage 14 tests and the shared-rule pilot's results have been recorded; final validated conclusions remain pending.
+Impact of Discharge-Headway Variability on the Performance and Reliability of Queue-Responsive Traffic Signal Control: A Discrete-Event Simulation Study
+
+[English](#english) · [فارسی](#فارسی)
 
 ## English
 
-### 1. Discrete-Event Simulation Framework
+### 1. Study design
 
-We developed a Python discrete-event simulation (DES) of an isolated, two-phase signalized intersection with two conflicting approaches, A and B. Vehicles are entities. Each approach has a first-in, first-out (FIFO), unbounded point queue. Events include vehicle arrivals, completed departures, and traffic-signal phase changes. The model tracks the active phase, queue contents, scheduled departures, elapsed time, and vehicle-level exit times. An event list processes events in chronological order.
+We studied how discharge-headway variability affects performance and reliability at an isolated signalized intersection. We kept the mean headway at 2 seconds and compared two queue-responsive variants, QR-1 and QR-2, separately with the same Webster fixed-time plan. The [three research questions](../README.md#research-questions) remain unchanged.
 
-Total time spent (TTS), the primary performance measure, is the integral of the total number of waiting vehicles over the simulation horizon. Vehicles remaining at the end contribute waiting time up to the horizon, rather than being discarded. TTS therefore represents time spent in the modeled queues, not full intersection travel time.
+Each simulation started with empty queues and a green light on road A. We observed the entire 3,600-second run without a warm-up period. The design included 4 demand profiles, 4 coefficients of variation (CVs), 100 replications per combination and 3 controllers. This produced 1,600 matched groups, 4,800 simulations and 48 controller-specific summaries.
 
-### 2. Vehicle Arrival and Discharge Models
+### 2. Intersection and event sequence
 
-The initial stationary scenarios use independent Poisson arrival processes on A and B. Arrival rates are specified in vehicles per hour; exponential interarrival times are generated using seeded pseudo-random streams.
+The Python discrete-event model represents vehicles as individual entities on two conflicting approaches, A and B. Each road has an unbounded point queue served in arrival order. The event list tracks arrivals, departures, signal changes and QR decisions. The state includes the queues, current phase, elapsed green and pending departures.
 
-The theoretical mean discharge headway is 2 seconds. We examine CV values of 0, 0.15, 0.30, and 0.50. CV = 0 uses constant 2-second headways. Positive CV values use lognormal distributions with the same theoretical mean but different dispersions.
+After each green, the signal displays yellow for 5 seconds and all-red for 1 second. No vehicle crosses during clearance. A vehicle arriving at an empty green queue may cross immediately if the required spacing has elapsed. A queue waiting through red starts discharging after a fresh headway, with no additional start-up penalty.
 
-A car reaching an empty green queue may depart immediately if the required spacing from the preceding departure has elapsed. A queued car must satisfy its sampled headway. An incomplete departure at green termination is canceled; on a later green the car uses a **fresh** headway. The model does not carry partial service across red.
+All three controllers count departures exactly at green end before changing phase. A later scheduled departure is cancelled. The vehicle keeps its place and receives a new headway at the next green. The controller never extends green solely to complete a pending departure.
 
-### 3. Fixed-Time and Queue-Responsive Controllers
+### 3. Demand and discharge headways
 
-The first fixed-time pilot used preassigned 14-second greens for both approaches with 5-second yellow and 1-second all-red intervals per phase. This was initially a verification benchmark, not an independently derived Webster plan.
+We generated independent Poisson arrivals on the two roads. For an hourly rate $q$, the mean exponential interarrival time is $3600/q$ seconds. The table gives assumed demand rates and the resulting fixed timings. Displayed green times are rounded to two decimal places where needed.
 
-The fixed-time design is now computed from predeclared scenario demand using the approximate Webster formula `C0 = (1.5L + 5)/(1 - Y)`, where `Y = q_A/s_A + q_B/s_B`. The current prototype assumes nominal saturation flows `s_A = s_B = 1800 vehicles/hour`, total cycle lost time `L = 12 seconds` equal to both modeled clearance intervals, and no additional startup lost time. The cycle is rounded upward to a multiple of five seconds. The remaining displayed green is divided in proportion to the two critical flow ratios. These are simplifying assumptions that require further methodological assessment.
+| Demand | A (veh/h) | B (veh/h) | Cycle (s) | Green A (s) | Green B (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Moderate | 350 | 350 | 40 | 14 | 14 |
+| High | 700 | 700 | 105 | 46.5 | 46.5 |
+| Asymmetric | 650 | 250 | 50 | 27.44 | 10.56 |
+| Time-varying (Peak) | 350 / 700 / 350 | 350 / 700 / 350 | 50 | 19 | 19 |
 
-For design demands (A, B) of (350, 350), (700, 700), and (650, 250) vehicles/hour, respectively, the resulting cycle lengths are 40, 105, and 50 seconds. The green splits (A, B) are (14, 14), (46.5, 46.5), and approximately (27.44, 10.56) seconds. The 14-second pilot happens to coincide with this provisional Webster result for moderate balanced demand; this coincidence does not turn all earlier fixed-time experiments into a general Webster comparison.
+In Peak, rates change at minutes 20 and 40. Queues and signal state carry over between blocks. Webster uses the planned hourly average of 466.67 vehicles per road, rounded here for display. No controller sees future arrivals.
 
-The Queue-Responsive (QR) pilot checks both queues once per second, uses a 10-second minimum green, a 60-second conditional maximum threshold, and a two-vehicle opposing-queue difference threshold. It does not switch while the opposing queue is empty. If a change is requested during a scheduled departure, that departure is completed before yellow begins. The QR design remains preliminary.
+For headway $H$, $CV=SD(H)/E(H)$. At CV 0.00 every headway is 2 seconds. At CVs 0.15, 0.30 and 0.50, lognormal headways have standard deviations of 0.30, 0.60 and 1.00 seconds, respectively. The [generator](../src/headway_generator.py) uses the following log-scale parameters.
 
-### 4. Verification, Pilot Studies, and Sensitivity
+$$
+\sigma_{\log}^2=\ln(1+CV^2),\qquad \mu_{\log}=\ln(2)-\frac{\sigma_{\log}^2}{2}
+$$
 
-We checked deterministic vehicle examples, queue conservation, headway generation, event ties, idle-queue departures, and the area-under-queue calculation of TTS. Repeated fixed-time pilot runs with 30, 100, and 200 replications examined the stability of estimated mean TTS, sample standard deviation, and approximate confidence intervals.
+### 4. Signal control
 
-A strict versus inclusive green-end experiment demonstrated that exact departure-time ties can substantially affect the deterministic-headway case. The study therefore records this as a modeling sensitivity, rather than attributing every performance difference to headway variability. The original strict ordering and restart-only headway rule remain the baseline. The proposed pause-and-resume discharge convention was not adopted.
+**Webster.** The [fixed plan](../src/webster_controller.py) assumes a nominal saturation flow of 1,800 vehicles per hour of continuous green on each road. Two clearances give 12 seconds of lost time per cycle. The cycle is rounded up to a multiple of 5 seconds, then the available green is split in proportion to the design flows. The same plan applies at all CVs within a scenario.
 
-The present confidence intervals use `mean ± 1.96 × sample_SD / sqrt(n)` as a pilot normal approximation. A Student-t interval and assumption checks should be considered for the final analysis. Software verification is not equivalent to validation with observed intersection data; no field validation is claimed.
+$$
+Y=\frac{q_A+q_B}{1800},\qquad L=12,\qquad C_0=\frac{1.5L+5}{1-Y}
+$$
 
-### 5. Planned Comparative Experiments
+**QR-1 and QR-2.** The [controller](../src/queue_responsive_engine.py) checks both queues every second. Both variants require at least 10 seconds of green and at least one vehicle waiting on the opposing road. Once these conditions hold, both switch if the active queue is empty or green has lasted 60 seconds or more. Green can exceed 60 seconds while the opposing queue is empty.
 
-The main study will compare Webster-style fixed-time and QR controllers under four demand scenarios and four headway CV levels. With two controllers, this gives 32 experimental design conditions. Paired independent replications will reuse the same arrival realization within each controller pair and produce new arrivals in each subsequent replication.
+Only QR-2 adds the following trigger. For example, after 20 seconds with 10 vehicles on green and 15 on red, QR-2 requests yellow while QR-1 continues.
 
-The time-varying scenario needs a predeclared offline fixed-time design rule, as well as a specified demand profile and observation horizon. Final outcomes will include TTS, remaining queue, throughput, distributional variability, confidence intervals, and the probability that QR TTS exceeds Webster TTS. No final superiority claim is made before these comparisons.
+$$
+Q_{\mathrm{opposing}}\geq 1.5\,Q_{\mathrm{active}}
+$$
 
-### 6. Initial Paired Controller Comparison — Moderate Demand (Stage 13)
+### 5. Matched replications
 
-The initial paired experiment evaluates Webster-style fixed-time control against Queue-Responsive (QR) control under moderate stationary demand of 350 vehicles/hour on each approach. The predeclared Webster plan uses a 40-second cycle with 14-second displayed green on each approach, while QR observes the simulated queues and changes phases according to its proposed decision rule.
+For each [replication](../src/paired_controller_experiment.py), we generated arrivals once per scenario and reused them across controllers and CVs. Each controller started fresh headway streams with the same seeds. Changes in green duration can change the number of samples consumed, so individual vehicles need not receive identical headways.
 
-For each replication, a single seeded Poisson arrival realization is supplied identically to both controllers. The theoretical mean headway and CV match across controllers, with separate seeded headway generator instances because the controllers can consume different numbers of samples. We study CV values of 0, 0.15, 0.30, and 0.50, initially with 30 replications of a 3600-second horizon per condition.
+The replication index $i$ and block index $b$ start at zero. With $s=1000000+100i$, the arrival seeds are $s+2b$ and $s+2b+1$. The headway seeds are $s+10$ and $s+11$. Each matched group uses one Webster run for both comparisons. The CSV run number is $i+1$.
 
-For each matched replication, the primary comparison is `D = TTS_QR - TTS_Webster`. Negative differences favor QR; positive differences favor Webster. The pilot estimates the mean paired difference and its approximate 95% confidence interval based on the sample standard deviation of these differences. We also count the fraction of runs where QR has greater TTS than Webster as a preliminary empirical reliability indicator.
+### 6. Outcomes and statistical analysis
 
-These results must be interpreted cautiously. The Webster engine uses a strict green-end rule while QR completes a previously scheduled departure before switching, so their service assumptions are not yet fully matched. The deterministic CV=0 case is particularly sensitive to green-ending ties. The user executed the Stage 13 pilot in PyCharm and confirmed that all nine experiment tests passed. The console output gave the following results, for 30 one-hour replications per CV (TTS in vehicle-seconds):
+**RQ1.** Total time spent (TTS) measures waiting in the modeled queues in vehicle-seconds. Let $N(t)$ be the combined queue length, $T=3600$ seconds and $A$ the total number of arrivals on both roads. For each run, we calculated TTS, time-average queue length and observed delay per arrival.
 
-| CV | Webster mean TTS | QR mean TTS | Mean D (QR - Webster) | Approximate 95% CI of mean D | QR worse / 30 |
+$$
+\mathrm{TTS}=\int_0^T N(t)\,dt,\qquad \bar Q=\frac{\mathrm{TTS}}{T},\qquad \bar d=\frac{\mathrm{TTS}}{A}\quad(A>0)
+$$
+
+A vehicle arriving at second 3,590 and still waiting at the end contributes 10 vehicle-seconds. We averaged the per-run delays over runs with arrivals. Throughput counts departures during the hour. The residual queue counts vehicles still waiting on both roads.
+
+**RQ2.** For each QR variant, we subtracted the matched Webster TTS in run $r$. Negative differences favor QR. A positive percentage reduction also favors QR. The percentage uses the two group means.
+
+$$
+D_r=\mathrm{TTS}_{QR,r}-\mathrm{TTS}_{W,r},\qquad R=100\frac{\overline{\mathrm{TTS}}_W-\overline{\mathrm{TTS}}_{QR}}{\overline{\mathrm{TTS}}_W}
+$$
+
+For mean TTS and mean paired differences, we used approximate 95% intervals with $n=100$. For a paired comparison, $s_x$ is the sample standard deviation of the differences. The intervals apply to individual conditions. Inference about changes across CV levels requires a direct comparison preserving the matched replication indices.
+
+$$
+\bar x\pm1.96\frac{s_x}{\sqrt n}
+$$
+
+**RQ3.** We estimated the probability that QR accumulates more waiting than Webster within one hour. Ties do not count as worse. We used 95% Wilson intervals with $z=1.96$. For 0 worse outcomes in 100 runs, the interval is approximately 0% to 3.7%.
+
+$$
+\hat p=\frac{1}{n}\sum_{r=1}^n\mathbf{1}(D_r>0)
+$$
+
+$$
+\frac{\hat p+z^2/(2n)\ \pm\ z\sqrt{\hat p(1-\hat p)/n+z^2/(4n^2)}}{1+z^2/n}
+$$
+
+### 7. Verification and reproducibility
+
+All 109 existing tests passed. Checks included event ordering, queue discipline, discharge spacing, boundary cases and vehicle conservation. In the final output, each run satisfied arrivals = departures + remaining vehicles. We recomputed the 48 summaries from the 4,800 individual rows, including the paired differences and risk estimates.
+
+Run the following commands from the repository root. The [experiment](../examples/final_comparison_demo.py) writes the two CSVs below. The [plotting script](../examples/plot_final_results.py) reads the summary and creates five figures and a combined PDF. See the [experiment guide](16_final_comparison.md) for field definitions.
+
+```bash
+python -m unittest discover -s tests -v
+python -m examples.final_comparison_demo
+python -m pip install "matplotlib>=3.6"
+python -m examples.plot_final_results
+```
+
+- `results/final_results.csv`
+- `results/final_summary.csv`
+- `results/figures/traffic_signal_figures.pdf`
+
+### 8. Scope and limitations
+
+Demand rates and controller settings are synthetic. The model has no finite road storage or spillback. The one-hour results include the empty start and do not measure recovery time separately. The two QR variants were explored after reviewing the pilot. The 50% threshold was a design choice. The experiments establish neither its optimality nor performance at a real intersection.
+
+### Appendix — Pilot studies and sensitivity
+
+Early fixed-time checks used two preset 14-second greens. These coincided with the later Moderate Webster plan. We also examined estimate stability with 30, 100 and 200 replications. The following historical results use the original two-vehicle gap, 30 one-hour runs per CV and mean TTS in vehicle-seconds. They are excluded from the final estimates.
+
+**Stage 13.** Under Moderate demand, Webster excluded exact green-end ties and QR could finish a scheduled departure before yellow. This difference limits interpretation of the pilot.
+
+| CV | Webster mean TTS | Original QR mean TTS | Mean D | 95% CI for mean D | QR worse out of 30 |
 | --- | ---: | ---: | ---: | --- | ---: |
 | 0.00 | 10294.51 | 7603.22 | -2691.30 | [-3014.47, -2368.13] | 0 |
 | 0.15 | 9693.03 | 7646.76 | -2046.27 | [-2282.81, -1809.73] | 0 |
 | 0.30 | 9763.29 | 7665.87 | -2097.42 | [-2308.67, -1886.16] | 0 |
 | 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 |
 
-These preliminary results correspond to average QR TTS reductions of approximately 26.1%, 21.1%, 21.5%, and 23.4% relative to Webster, respectively. The four approximate intervals for the mean paired difference are negative, and none of the 30 replications at each CV produced a larger QR TTS. These are **pilot observations only**, not an established causal advantage or an estimated zero probability of QR underperformance. The asymmetric handling of already-scheduled departures at phase termination, the strict green boundary in Webster, and the deterministic-headway sensitivity must be addressed before interpreting comparative controller superiority.
+**Stage 14.** The shared inclusive rule replaced both earlier conventions. The 96 tests at this stage passed. The results below use Moderate demand.
 
-### 7. Shared Inclusive Green-End Rule (Stage 14)
+| CV | Webster mean TTS | Original QR mean TTS | Mean D | 95% CI for mean D | QR worse out of 30 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 9275.56 | 7789.30 | -1486.27 | [-1706.63, -1265.90] | 0 |
+| 0.15 | 9693.03 | 7991.08 | -1701.95 | [-1952.18, -1451.72] | 0 |
+| 0.30 | 9763.29 | 7954.72 | -1808.57 | [-2032.52, -1584.62] | 0 |
+| 0.50 | 10105.20 | 8061.36 | -2043.84 | [-2232.70, -1854.98] | 0 |
 
-Following the initial paired pilot, we identified a methodological difference between the two simulation engines. The historical Webster pilot used a strict green-ending boundary, whereas the earlier QR policy could delay yellow until an already-scheduled later departure was completed. These inconsistent service-completion conventions could bias controller comparisons.
+**Stage 15.** The shared rule was also applied to High and Asymmetric demand. Frequent switching and accumulated clearance time were investigated as possible explanations for the high-demand result. The Asymmetric count at CV 0.15 was verified by rerunning the original pilot.
 
-For the revised comparison we specified a **shared inclusive, non-extending green-end rule**. A departure completed before or exactly at the chosen end of green is permitted. Any departure scheduled after that instant is canceled, with the vehicle retained in its FIFO queue. When the approach next receives green, a fresh discharge headway is sampled rather than resuming interrupted progress. Neither controller can extend its chosen green solely to accommodate a departure scheduled for a later time. The Webster plan continues to use fixed durations determined before traffic is realized, while QR still determines when to end green by examining the queues once per second.
+**High demand**
 
-The earlier Stage 13 numerical results (with strict Webster and a completing-service QR controller) are retained as a historical sensitivity baseline. **They cannot be treated as outcomes of the revised common-rule experiment.** The user verified the revised Stage 14 program by running all **96 tests successfully** in PyCharm (Ran 96 tests; OK). In the revised 30-replication moderate-demand comparison, mean Webster TTS was 9275.56, 9693.03, 9763.29, and 10105.20 vehicle-seconds at CVs 0, 0.15, 0.30, and 0.50; QR means were 7789.30, 7991.08, 7954.72, and 8061.36 respectively. The corresponding mean paired differences (QR minus Webster) were -1486.27, -1701.95, -1808.57, and -2043.84 vehicle-seconds, with approximate 95% confidence intervals [-1706.63, -1265.90], [-1952.18, -1451.72], [-2032.52, -1584.62], and [-2232.70, -1854.98]. No QR-worse outcomes were observed within the 30 replications at any CV, which does **not** imply that the true probability is zero. These are preliminary results from a synthetic model, not field-validated evidence. The shared rule improves methodological consistency, but its realism and sensitivity to the one-second QR decision interval still warrant further examination.
+| CV | Webster mean TTS | Original QR mean TTS | Mean D | 95% CI for mean D | QR worse out of 30 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 52513.47 | 363954.79 | +311441.32 | [292998.97, 329883.68] | 30 |
+| 0.15 | 54828.34 | 471352.33 | +416523.99 | [396892.16, 436155.82] | 30 |
+| 0.30 | 55379.83 | 464374.90 | +408995.07 | [386596.60, 431393.54] | 30 |
+| 0.50 | 56862.88 | 425753.72 | +368890.84 | [346228.32, 391553.36] | 30 |
 
-### 8. High and Asymmetric Demand Extension (Stage 15)
+**Asymmetric demand**
 
-The comparative study was extended from moderate demand to two additional **stationary** scenarios: High demand with 700 vehicles/hour on each approach and Asymmetric demand with 650 vehicles/hour on A and 250 vehicles/hour on B. Using the same provisional Webster assumptions as Stage 12, the predetermined High plan has a 105-second cycle and two 46.5-second greens, while the Asymmetric plan has a 50-second cycle with approximately 27.44 seconds on A and 10.56 seconds on B.
+| CV | Webster mean TTS | Original QR mean TTS | Mean D | 95% CI for mean D | QR worse out of 30 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 13509.57 | 11559.90 | -1949.67 | [-2273.24, -1626.11] | 0 |
+| 0.15 | 13910.80 | 11908.88 | -2001.92 | [-2408.12, -1595.73] | 1 |
+| 0.30 | 14237.38 | 12048.74 | -2188.64 | [-2631.46, -1745.82] | 0 |
+| 0.50 | 14651.98 | 12347.10 | -2304.88 | [-2787.72, -1822.05] | 0 |
 
-The Stage 14 inclusive, non-extending green-end convention remains unchanged for both controllers. At each CV level (0, 0.15, 0.30 and 0.50), 30 independent one-hour replications are proposed per scenario, with shared arrivals within each controller pair. For each condition, we will calculate the controller-specific mean TTS, the mean of the within-replication difference `TTS_QR - TTS_Webster`, an approximate 95% confidence interval for that mean difference, and the frequency of runs where QR has higher TTS.
-
-The user executed the Stage 15 comparisons and confirmed the complete suite of **109 tests passed**. For High demand, the mean Webster/QR TTS pairs (vehicle-seconds) for CV 0, 0.15, 0.30, and 0.50 were respectively (52513.47, 363954.79), (54828.34, 471352.33), (55379.83, 464374.90), and (56862.88, 425753.72). The corresponding paired mean differences (QR minus Webster) were +311441.32, +416523.99, +408995.07, and +368890.84, each with QR worse in all 30 observed replications. For Asymmetric demand, the mean Webster/QR TTS pairs were (13509.57, 11559.90), (13910.80, 11908.88), (14237.38, 12048.74), and (14651.98, 12347.10). The paired mean differences were -1949.67, -2001.92, -2188.64, and -2304.88, each with QR worse in none of the 30 observed replications. Full paired confidence intervals are preserved in the Stage 15 experimental documentation.
-
-This large demand-dependent reversal is a substantial pilot observation, not yet evidence of a universal controller effect. Frequent QR phase switching and its accumulated clearance time may contribute to severe congestion under high balanced demand; the project now includes a signal-timing and residual-queue diagnostic for testing that hypothesis. The outputs and initial-condition, horizon, and controller-parameter sensitivities require additional evaluation before final conclusions. In this study, comparing the demand scenarios will help assess whether the observed effect of headway variability on relative controller performance depends on traffic intensity and directional imbalance. All design rates and controller thresholds remain hypothetical and should not be presented as field-validated parameters.
+---
 
 ## فارسی
 
-### ۱. چارچوب شبیه‌سازی رویدادگسسته
+### ۱. طرح پژوهش
 
-ما یک شبیه‌سازی رویدادگسسته با پایتون برای تقاطعی منفرد، با دو فاز چراغ و دو مسیر متعارض A و B توسعه دادیم. خودروها موجودیت‌های مدل هستند. هر مسیر یک صف نقطه‌ای نامحدود با ترتیب ورود و خروج یکسان دارد. رویدادها شامل ورود خودرو، تکمیل خروج و تغییر فاز چراغ هستند. مدل فاز فعال، محتوای صف‌ها، خروج‌های برنامه‌ریزی‌شده، زمان سپری‌شده و زمان خروج هر خودرو را نگه می‌دارد. فهرست رویدادها، رویدادها را به ترتیب زمانی پردازش می‌کند.
+اثر تغییرپذیری فاصلهٔ زمانی خروج خودروها را بر عملکرد و قابلیت اطمینان کنترل چراغ در یک تقاطع منفرد بررسی کردیم. میانگین فاصلهٔ خروج را در 2 ثانیه ثابت نگه داشتیم و دو مدل واکنش‌گرا به صف، یعنی QR-1 و QR-2، را جداگانه با یک برنامهٔ زمان‌ثابت وبستر مقایسه کردیم. [سه پرسش پژوهش](../README.md#research-questions) بدون تغییر باقی ماندند.
 
-زمان کل سپری‌شده یا TTS، معیار اصلی عملکرد، برابر انتگرال تعداد کل خودروهای منتظر طی افق شبیه‌سازی است. خودروهای باقی‌مانده در پایان نیز تا همان لحظه در محاسبه زمان انتظار مشارکت دارند و حذف نمی‌شوند. بنابراین TTS زمان سپری‌شده در صف‌های مدل است، نه کل زمان سفر از تقاطع.
+هر شبیه‌سازی با صف‌های خالی و چراغ سبز مسیر A آغاز شد. کل دورهٔ 3,600 ثانیه‌ای را بدون دورهٔ گرم‌سازی بررسی کردیم. طرح آزمایش شامل 4 الگوی تقاضا، 4 سطح ضریب تغییرات، 100 تکرار برای هر ترکیب و 3 کنترل‌کننده بود. در مجموع 1,600 گروه متناظر، 4,800 اجرای شبیه‌سازی و 48 خلاصهٔ آماری به تفکیک کنترل‌کننده به دست آمد.
 
-### ۲. مدل‌های ورود و تخلیه خودرو
+### ۲. تقاطع و ترتیب رویدادها
 
-سناریوهای ایستای اولیه از فرایندهای ورود پواسون مستقل در مسیرهای A و B استفاده می‌کنند. نرخ ورود برحسب خودرو در ساعت تعیین می‌شود و فاصله‌های زمانی ورود با توزیع نمایی و جریان‌های شبه‌تصادفی دارای بذر مشخص تولید می‌شوند.
+مدل شبیه‌سازی رویدادگسسته در پایتون هر خودرو را یک موجودیت مستقل در یکی از دو مسیر متعارض A و B در نظر می‌گیرد. هر مسیر یک صف نقطه‌ای نامحدود دارد و خودروها به ترتیب ورود خدمت می‌گیرند. فهرست رویدادها شامل ورود، خروج، تغییر چراغ و تصمیم‌گیری کنترل‌کنندهٔ واکنش‌گرا به صف است. وضعیت سیستم شامل صف‌ها، فاز جاری، زمان سپری‌شده از سبز و خروج‌های زمان‌بندی‌شده است.
 
-میانگین نظری فاصله زمانی خروج خودروها ۲ ثانیه است. مقادیر CV برابر ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ بررسی می‌شوند. برای CV برابر صفر، فاصله خروج همواره ۲ ثانیه است. برای CVهای مثبت، از توزیع‌های لگ‌نرمال با میانگین نظری یکسان و پراکندگی متفاوت استفاده می‌شود.
+پس از هر سبز، چراغ به مدت 5 ثانیه زرد و سپس به مدت 1 ثانیه در هر دو مسیر قرمز می‌شود. در این فاصله خودرویی عبور نمی‌کند. اگر صف مسیر سبز خالی باشد و فاصلهٔ زمانی لازم رعایت شده باشد، خودروی تازه‌وارد می‌تواند بلافاصله عبور کند. تخلیهٔ صفی که در قرمز منتظر مانده است پس از یک فاصلهٔ خروج جدید آغاز می‌شود و تأخیر اضافی برای شروع حرکت در نظر گرفته نمی‌شود.
 
-خودرویی که هنگام سبز بودن چراغ به صف خالی برسد، در صورت رعایت فاصله لازم از خروج قبلی، می‌تواند بلافاصله عبور کند. خودروی موجود در صف باید فاصله خروج نمونه‌گیری‌شده را رعایت کند. اگر خروجی تا پایان سبز تکمیل نشود، لغو خواهد شد و خودرو در سبز بعدی یک فاصله خروج **تازه** دریافت می‌کند. مدل بخشی از سرویس را از یک چراغ قرمز به چراغ سبز بعدی منتقل نمی‌کند.
+هر سه کنترل‌کننده خروجی را که دقیقاً در لحظهٔ پایان سبز رخ دهد، پیش از تغییر فاز ثبت می‌کنند. اگر زمان خروج بعد از پایان سبز باشد، رویداد خروج لغو می‌شود. خودرو جای خود را در صف حفظ می‌کند و در سبز بعدی فاصلهٔ خروج جدیدی می‌گیرد. کنترل‌کننده صرفاً برای تکمیل یک خروج زمان‌بندی‌شده، سبز را تمدید نمی‌کند.
 
-### ۳. کنترلرهای زمان‌ثابت و واکنش‌گرا به صف
+### ۳. تقاضا و فاصلهٔ زمانی خروج
 
-اولین آزمایش زمان‌ثابت از سبز ۱۴ ثانیه‌ای ازپیش‌تعیین‌شده برای هر دو مسیر، زرد ۵ ثانیه‌ای و تمام‌قرمز ۱ ثانیه‌ای پس از هر فاز استفاده کرد. این طرح ابتدا مبنایی برای بررسی صحت مدل بود، نه یک برنامه مستقل محاسبه‌شده با روش Webster.
+ورود خودروها در دو مسیر با فرایندهای پواسون مستقل تولید شد. برای نرخ ساعتی $q$، میانگین زمان بین دو ورود با توزیع نمایی برابر $3600/q$ ثانیه است. جدول نرخ‌های فرضی تقاضا و زمان‌بندی ثابت حاصل را نشان می‌دهد. در صورت نیاز، زمان‌های سبز در جدول تا دو رقم اعشار گرد شده‌اند.
 
-اکنون طراحی زمان‌ثابت با استفاده از تقاضای ازپیش‌تعیین‌شده هر سناریو و فرمول تقریبی Webster یعنی `C0 = (1.5L + 5)/(1 - Y)` محاسبه می‌شود که در آن `Y = q_A/s_A + q_B/s_B` است. نمونه اولیه، جریان اشباع اسمی هر مسیر را ۱۸۰۰ خودرو در ساعت، مجموع زمان تلف‌شده سیکل را ۱۲ ثانیه برابر دو بازه تخلیه و زمان تلف‌شده اضافی شروع حرکت را صفر فرض می‌کند. طول سیکل رو به بالا و به مضرب پنج ثانیه گرد می‌شود. زمان سبز نمایشی باقی‌مانده متناسب با نسبت جریان‌های بحرانی بین دو مسیر تقسیم می‌شود. این فرضیات ساده‌ساز هستند و به ارزیابی روش‌شناختی بیشتر نیاز دارند.
+| تقاضا | مسیر A (خودرو در ساعت) | مسیر B (خودرو در ساعت) | چرخه (ثانیه) | سبز A (ثانیه) | سبز B (ثانیه) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| متوسط | 350 | 350 | 40 | 14 | 14 |
+| سنگین | 700 | 700 | 105 | 46.5 | 46.5 |
+| نامتقارن | 650 | 250 | 50 | 27.44 | 10.56 |
+| متغیر با زمان (Peak) | 350 / 700 / 350 | 350 / 700 / 350 | 50 | 19 | 19 |
 
-برای تقاضاهای طراحی (A, B) به‌ترتیب برابر (۳۵۰، ۳۵۰)، (۷۰۰، ۷۰۰) و (۶۵۰، ۲۵۰) خودرو در ساعت، طول سیکل‌ها برابر ۴۰، ۱۰۵ و ۵۰ ثانیه می‌شوند. تقسیم سبز (A, B) به‌ترتیب برابر (۱۴، ۱۴)، (۴۶٫۵، ۴۶٫۵) و تقریباً (۲۷٫۴۴، ۱۰٫۵۶) ثانیه است. آزمایش اولیه ۱۴ ثانیه‌ای اتفاقاً با نتیجه مقدماتی Webster برای تقاضای متعادل متوسط منطبق می‌شود؛ این انطباق به معنای تبدیل تمام آزمایش‌های قدیمی زمان‌ثابت به مقایسه عمومی Webster نیست.
+در سناریوی اوج، نرخ‌ها در دقیقه‌های 20 و 40 تغییر می‌کنند. صف‌ها و وضعیت چراغ بین بازه‌ها حفظ می‌شوند. وبستر از میانگین ساعتی برنامه‌ریزی‌شده برای هر مسیر استفاده می‌کند که مقدار گرد‌شدهٔ آن 466.67 خودرو است. هیچ کنترل‌کننده‌ای به ورودهای آینده دسترسی ندارد.
 
-نمونه اولیه کنترلر واکنش‌گرا به صف، هر ثانیه هر دو صف را بررسی می‌کند، حداقل سبز ۱۰ ثانیه، آستانه حداکثر مشروط ۶۰ ثانیه و آستانه اختلاف صف مقابل برابر ۲ خودرو دارد. وقتی صف مقابل خالی باشد، تغییر فاز انجام نمی‌دهد. اگر حین یک خروج برنامه‌ریزی‌شده درخواست تغییر صادر شود، آن خروج قبل از شروع زرد تکمیل می‌شود. طراحی این کنترلر همچنان مقدماتی است.
+برای فاصلهٔ خروج $H$ داریم $CV=SD(H)/E(H)$. در ضریب تغییرات 0.00، همهٔ فاصله‌های خروج برابر 2 ثانیه‌اند. در ضرایب تغییرات 0.15، 0.30 و 0.50، فاصله‌های خروج توزیع لگ‌نرمال دارند و انحراف معیار آن‌ها به‌ترتیب 0.30، 0.60 و 1.00 ثانیه است. [مولد فاصلهٔ خروج](../src/headway_generator.py) از پارامترهای زیر در مقیاس لگاریتمی استفاده می‌کند.
 
-### ۴. بررسی صحت، آزمایش‌های اولیه و حساسیت
+$$
+\sigma_{\log}^2=\ln(1+CV^2),\qquad \mu_{\log}=\ln(2)-\frac{\sigma_{\log}^2}{2}
+$$
 
-ما مثال‌های قطعی خودروها، بقای تعداد خودرو در صف، تولید فاصله‌های خروج، برابری زمان رویدادها، عبور هنگام خالی بودن صف و محاسبه TTS با مساحت زیر نمودار صف را بررسی کردیم. اجرای تکراری آزمایش زمان‌ثابت با ۳۰، ۱۰۰ و ۲۰۰ تکرار، پایداری تخمین میانگین TTS، انحراف معیار نمونه و بازه‌های اطمینان تقریبی را بررسی کرد.
+### ۴. کنترل چراغ
 
-آزمایش پایان سبز با قوانین سخت‌گیرانه و مجاز بودن خروج در لحظه مرزی نشان داد تساوی دقیق زمان خروج با پایان سبز می‌تواند بر حالت فاصله خروج قطعی تأثیر زیادی داشته باشد. بنابراین این مسئله را یک حساسیت مدل‌سازی ثبت می‌کنیم و تمام اختلاف‌های عملکرد را به تغییرپذیری فاصله خروج نسبت نمی‌دهیم. ترتیب سخت‌گیرانه اولیه و قانون شروع مجدد سرویس، مبنای مدل باقی می‌مانند. روش پیشنهادی توقف و ادامه سرویس پذیرفته نشد.
+**وبستر.** [برنامهٔ ثابت](../src/webster_controller.py) جریان اشباع اسمی هر مسیر را 1,800 خودرو در یک ساعت سبز پیوسته فرض می‌کند. دو دورهٔ پاک‌سازی در هر چرخه مجموعاً 12 ثانیه زمان تلف‌شده ایجاد می‌کنند. طول چرخه به مضرب بعدی 5 ثانیه گرد می‌شود و زمان سبز موجود به نسبت جریان‌های طراحی تقسیم می‌شود. در هر سناریو برنامه برای تمام ضرایب تغییرات یکسان است.
 
-بازه‌های اطمینان فعلی از رابطه `mean ± 1.96 × sample_SD / sqrt(n)` به‌عنوان تقریب نرمال آزمایش اولیه استفاده می‌کنند. برای تحلیل نهایی باید بازه مبتنی بر توزیع t استیودنت و بررسی فرضیات در نظر گرفته شود. بررسی صحت نرم‌افزار معادل اعتبارسنجی با داده مشاهده‌شده تقاطع نیست و ادعای اعتبارسنجی میدانی نداریم.
+$$
+Y=\frac{q_A+q_B}{1800},\qquad L=12,\qquad C_0=\frac{1.5L+5}{1-Y}
+$$
 
-### ۵. آزمایش‌های مقایسه‌ای برنامه‌ریزی‌شده
+**مدل‌های QR-1 و QR-2.** [کنترل‌کننده](../src/queue_responsive_engine.py) هر ثانیه هر دو صف را بررسی می‌کند. در هر دو مدل، تغییر فاز به سپری شدن حداقل 10 ثانیه سبز و انتظار حداقل یک خودرو در مسیر مقابل نیاز دارد. پس از تحقق این شرایط، هر دو مدل با خالی شدن صف فعال یا رسیدن زمان سبز به 60 ثانیه یا بیشتر تغییر فاز می‌دهند. تا زمانی که صف مقابل خالی است، سبز می‌تواند بیش از 60 ثانیه ادامه یابد.
 
-پژوهش اصلی، کنترلر زمان‌ثابت مبتنی بر Webster و کنترلر واکنش‌گرا به صف را در چهار سناریوی تقاضا و چهار سطح CV مقایسه خواهد کرد. با دو کنترلر، ۳۲ وضعیت آزمایشی خواهیم داشت. تکرارهای مستقل جفت‌شده، در هر جفت کنترلر از یک نمونه ورود یکسان استفاده می‌کنند و در تکرار بعدی ورودهای تازه تولید می‌شوند.
+فقط مدل QR-2 شرط زیر را نیز بررسی می‌کند. برای مثال، پس از 20 ثانیه با 10 خودرو در مسیر سبز و 15 خودرو در مسیر قرمز، مدل QR-2 درخواست زرد می‌دهد و مدل QR-1 سبز را ادامه می‌دهد.
 
-برای سناریوی تقاضای متغیر با زمان، باید قانون طراحی آفلاین و ازپیش‌تعیین‌شده کنترلر زمان‌ثابت، نمایه تقاضا و افق مشاهده مشخص شوند. خروجی‌های نهایی شامل TTS، صف باقی‌مانده، توان عبوری، تغییرپذیری توزیعی، بازه‌های اطمینان و احتمال بیشترشدن TTS کنترلر QR نسبت به Webster خواهند بود. پیش از این مقایسه‌ها هیچ ادعای نهایی درباره برتری یک کنترلر مطرح نمی‌شود.
+$$
+Q_{\mathrm{opposing}}\geq 1.5\,Q_{\mathrm{active}}
+$$
 
-### ۶. مقایسه جفت‌شده اولیه کنترلرها — تقاضای متوسط (مرحله ۱۳)
+### ۵. تکرارهای جفت‌شده
 
-آزمایش جفت‌شده اولیه، کنترل زمان‌ثابت مبتنی بر Webster را در شرایط تقاضای ایستای متوسط، برابر با ۳۵۰ خودرو در ساعت برای هر مسیر، با کنترلر واکنش‌گرا به صف مقایسه می‌کند. برنامه Webster که از پیش طراحی شده است، سیکل ۴۰ ثانیه‌ای و سبز نمایشی ۱۴ ثانیه‌ای در هر مسیر دارد؛ در مقابل، کنترلر QR صف‌های شبیه‌سازی‌شده را مشاهده می‌کند و فازها را بر اساس قانون تصمیم‌گیری پیشنهادی تغییر می‌دهد.
+در هر [تکرار](../src/paired_controller_experiment.py)، ورودها را برای هر سناریو یک بار تولید کردیم و بین کنترل‌کننده‌ها و سطوح ضریب تغییرات مشترک نگه داشتیم. هر کنترل‌کننده جریان‌های تصادفی فاصلهٔ خروج را با بذرهای یکسان از ابتدا آغاز کرد. تفاوت در مدت سبز می‌تواند تعداد نمونه‌های مصرف‌شده را تغییر دهد، بنابراین فاصلهٔ خروج هر خودرو لزوماً در مدل‌ها یکسان نیست.
 
-در هر تکرار، یک نمونه ورود پواسون دارای بذر مشخص و یکسان به هر دو کنترلر داده می‌شود. میانگین نظری فاصله خروج و CV در هر دو کنترلر یکسان است، اما از دو نمونه‌ساز جداگانه با بذرهای متناظر استفاده می‌شود؛ زیرا کنترلرها ممکن است تعداد متفاوتی از نمونه‌ها را مصرف کنند. مقادیر CV برابر ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ بررسی می‌شوند و در آزمایش اولیه، برای هر وضعیت ۳۰ تکرار با افق ۳۶۰۰ ثانیه‌ای اجرا می‌شود.
+شمارهٔ تکرار $i$ و شمارهٔ بازه $b$ از صفر آغاز می‌شوند. با تعریف $s=1000000+100i$، بذرهای ورود برابر $s+2b$ و $s+2b+1$ هستند. بذرهای فاصلهٔ خروج برابر $s+10$ و $s+11$ هستند. در هر گروه متناظر، یک اجرای وبستر مبنای هر دو مقایسه است. شمارهٔ تکرار در فایل داده برابر $i+1$ است.
 
-برای هر تکرار جفت‌شده، معیار اصلی مقایسه `D = TTS_QR - TTS_Webster` است. اختلاف منفی به نفع QR و اختلاف مثبت به نفع Webster است. در آزمایش اولیه، میانگین اختلاف‌های جفت‌شده و بازه اطمینان تقریبی ۹۵ درصد بر اساس انحراف معیار نمونه این اختلاف‌ها تخمین زده می‌شود. همچنین سهم تکرارهایی که در آن‌ها TTS کنترلر QR از Webster بیشتر است، به‌عنوان یک شاخص تجربی اولیه از قابلیت اطمینان ثبت می‌شود.
+### ۶. شاخص‌های عملکرد و تحلیل آماری
 
-تفسیر این نتایج نیازمند احتیاط است. موتور Webster قانون سخت‌گیرانه پایان سبز را به کار می‌برد، درحالی‌که QR خروج ازپیش‌برنامه‌ریزی‌شده را قبل از تغییر فاز تکمیل می‌کند؛ بنابراین فرضیات سرویس دو موتور هنوز کاملاً یکسان نیستند. حالت قطعی CV برابر صفر به‌ویژه به برابری زمان خروج با پایان سبز حساس است. کاربر آزمایش اولیه مرحله ۱۳ را در PyCharm اجرا کرد و موفقیت هر ۹ تست این آزمایش را تأیید کرد. خروجی برنامه برای هر CV با ۳۰ تکرار یک‌ساعته، نتایج زیر را نشان داد (واحد TTS: خودرو-ثانیه):
+**پرسش ۱.** مجموع زمان سپری‌شده در صف‌ها، انتظار در صف‌های مدل را برحسب خودرو‌ثانیه اندازه می‌گیرد. مجموع طول دو صف را با $N(t)$، افق زمانی را با $T=3600$ ثانیه و تعداد کل ورودها در هر دو مسیر را با $A$ نشان می‌دهیم. برای هر اجرا، مجموع زمان انتظار، میانگین زمانی طول صف و تأخیر مشاهده‌شده به ازای هر ورود را محاسبه کردیم.
 
-| CV | میانگین TTS وبستر | میانگین TTS کنترلر QR | میانگین D (QR - Webster) | بازه اطمینان تقریبی ۹۵٪ میانگین D | تعداد عملکرد ضعیف‌تر QR از ۳۰ |
+$$
+\mathrm{TTS}=\int_0^T N(t)\,dt,\qquad \bar Q=\frac{\mathrm{TTS}}{T},\qquad \bar d=\frac{\mathrm{TTS}}{A}\quad(A>0)
+$$
+
+خودرویی که در ثانیهٔ 3,590 وارد می‌شود و تا پایان در صف می‌ماند، 10 خودرو‌ثانیه به مجموع انتظار اضافه می‌کند. تأخیرهای هر اجرا را بین اجراهایی که خودرو وارد شده بود میانگین گرفتیم. توان عبور برابر تعداد خروج‌ها در یک ساعت است. صف باقی‌مانده شامل خودروهای منتظر در هر دو مسیر در پایان ساعت است.
+
+**پرسش ۲.** برای هر مدل واکنش‌گرا به صف، در تکرار $r$ مجموع انتظار اجرای متناظر وبستر را از مجموع انتظار آن مدل کم کردیم. اختلاف منفی به نفع مدل واکنش‌گراست. درصد کاهش مثبت نیز به نفع همین مدل است. درصد کاهش از میانگین‌های دو گروه محاسبه می‌شود.
+
+$$
+D_r=\mathrm{TTS}_{QR,r}-\mathrm{TTS}_{W,r},\qquad R=100\frac{\overline{\mathrm{TTS}}_W-\overline{\mathrm{TTS}}_{QR}}{\overline{\mathrm{TTS}}_W}
+$$
+
+برای میانگین مجموع انتظار و میانگین اختلاف‌های جفت‌شده از بازه‌های اطمینان تقریبی 95 درصد با $n=100$ استفاده کردیم. در مقایسهٔ جفت‌شده، $s_x$ انحراف معیار نمونه‌ای اختلاف‌هاست. هر بازه مختص یک حالت است. استنباط دربارهٔ تغییرات بین سطوح ضریب تغییرات به مقایسهٔ مستقیم با حفظ شمارهٔ تکرارهای متناظر نیاز دارد.
+
+$$
+\bar x\pm1.96\frac{s_x}{\sqrt n}
+$$
+
+**پرسش ۳.** احتمال بیشتر بودن مجموع انتظار مدل واکنش‌گرا نسبت به وبستر را در یک ساعت برآورد کردیم. تساوی عملکرد ضعیف‌تر محسوب نمی‌شود. از بازه‌های اطمینان 95 درصدی ویلسون با $z=1.96$ استفاده کردیم. برای 0 مورد عملکرد ضعیف‌تر در 100 اجرا، بازه تقریباً از 0 تا 3.7 درصد است.
+
+$$
+\hat p=\frac{1}{n}\sum_{r=1}^n\mathbf{1}(D_r>0)
+$$
+
+$$
+\frac{\hat p+z^2/(2n)\ \pm\ z\sqrt{\hat p(1-\hat p)/n+z^2/(4n^2)}}{1+z^2/n}
+$$
+
+### ۷. راستی‌آزمایی و بازتولید نتایج
+
+هر 109 آزمون موجود با موفقیت اجرا شد. بررسی‌ها شامل ترتیب رویدادها، رعایت نوبت صف، فاصلهٔ خروج، حالت‌های مرزی و بقای تعداد خودروها بود. در خروجی نهایی هر اجرا، تعداد ورودی‌ها برابر مجموع خروجی‌ها و خودروهای باقی‌مانده بود. هر 48 خلاصهٔ آماری، از جمله اختلاف‌های جفت‌شده و برآوردهای احتمال، از روی 4,800 ردیف مجزا دوباره محاسبه شد.
+
+دستورهای زیر را از پوشهٔ اصلی پروژه اجرا کنید. [برنامهٔ آزمایش](../examples/final_comparison_demo.py) دو فایل دادهٔ زیر را تولید می‌کند. [برنامهٔ ترسیم](../examples/plot_final_results.py) جدول خلاصه را می‌خواند و پنج نمودار و یک فایل پی‌دی‌اف شامل همهٔ نمودارها می‌سازد. تعریف ستون‌ها در [راهنمای آزمایش](16_final_comparison.md) آمده است.
+
+```bash
+python -m unittest discover -s tests -v
+python -m examples.final_comparison_demo
+python -m pip install "matplotlib>=3.6"
+python -m examples.plot_final_results
+```
+
+- `results/final_results.csv`
+- `results/final_summary.csv`
+- `results/figures/traffic_signal_figures.pdf`
+
+### ۸. دامنه و محدودیت‌ها
+
+نرخ‌های تقاضا و تنظیمات کنترل‌کننده‌ها فرضی‌اند. ظرفیت محدود ذخیرهٔ خودرو در مسیر و پس‌زدگی صف در مدل لحاظ نشده‌اند. نتایج یک‌ساعته اثر شروع با صف خالی را در بر می‌گیرند و زمان بازیابی را جداگانه اندازه نمی‌گیرند. دو مدل واکنش‌گرا را پس از مشاهدهٔ نتایج مقدماتی بررسی کردیم. آستانهٔ 50 درصد یک انتخاب طراحی بود. این آزمایش‌ها بهینگی آن یا عملکرد در یک تقاطع واقعی را اثبات نمی‌کنند.
+
+### پیوست — آزمایش‌های مقدماتی و حساسیت
+
+بررسی‌های اولیهٔ زمان‌ثابت از دو سبز از پیش تعیین‌شدهٔ 14 ثانیه‌ای استفاده کردند که با برنامهٔ بعدی وبستر در تقاضای متوسط یکسان بود. پایداری برآوردها را نیز با 30، 100 و 200 تکرار بررسی کردیم. نتایج تاریخی زیر مربوط به شرط اولیهٔ اختلاف دو خودرو و 30 اجرای یک‌ساعته در هر سطح ضریب تغییرات است. میانگین انتظار برحسب خودرو‌ثانیه گزارش شده است. این داده‌ها در برآوردهای نهایی وارد نشده‌اند.
+
+**مرحلهٔ ۱۳.** در تقاضای متوسط، وبستر خروج دقیقاً در پایان سبز را نمی‌پذیرفت و کنترل‌کنندهٔ واکنش‌گرا می‌توانست خروج زمان‌بندی‌شده را پیش از زرد تکمیل کند. این تفاوت تفسیر نتایج مقدماتی را محدود می‌کند.
+
+| ضریب تغییرات | میانگین انتظار وبستر | میانگین انتظار مدل اولیه | میانگین اختلاف | بازهٔ اطمینان 95 درصدی میانگین اختلاف | موارد ضعیف‌تر از 30 اجرا |
 | --- | ---: | ---: | ---: | --- | ---: |
 | 0.00 | 10294.51 | 7603.22 | -2691.30 | [-3014.47, -2368.13] | 0 |
 | 0.15 | 9693.03 | 7646.76 | -2046.27 | [-2282.81, -1809.73] | 0 |
 | 0.30 | 9763.29 | 7665.87 | -2097.42 | [-2308.67, -1886.16] | 0 |
 | 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 |
 
-این نتایج مقدماتی به‌ترتیب با کاهش میانگین TTS در QR نسبت به وبستر به میزان تقریبی ۲۶٫۱٪، ۲۱٫۱٪، ۲۱٫۵٪ و ۲۳٫۴٪ متناظر هستند. چهار بازه اطمینان تقریبی برای میانگین اختلاف جفت‌شده منفی‌اند و در هیچ‌یک از ۳۰ تکرار هر CV، مقدار TTS کنترلر QR از وبستر بیشتر نبوده است. این ارقام **صرفاً مشاهدات آزمایش اولیه** هستند؛ نه اثبات مزیت علّی کنترلر و نه تخمین احتمال صفر برای عملکرد ضعیف‌تر QR. پیش از تفسیر برتری کنترلرها باید تفاوت نحوه تکمیل خروج‌های برنامه‌ریزی‌شده هنگام تغییر فاز، قانون سخت‌گیرانه پایان سبز در وبستر و حساسیت حالت فاصله خروج قطعی بررسی شود.
+**مرحلهٔ ۱۴.** قاعدهٔ مشترک پذیرش خروج در لحظهٔ پایان سبز جایگزین هر دو روش قبلی شد. هر 96 آزمون این مرحله موفق بود. نتایج زیر مربوط به تقاضای متوسط است.
 
-### ۷. قانون مشترک پایان سبز با خروج مجاز در لحظه مرزی (مرحله ۱۴)
+| ضریب تغییرات | میانگین انتظار وبستر | میانگین انتظار مدل اولیه | میانگین اختلاف | بازهٔ اطمینان 95 درصدی میانگین اختلاف | موارد ضعیف‌تر از 30 اجرا |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 9275.56 | 7789.30 | -1486.27 | [-1706.63, -1265.90] | 0 |
+| 0.15 | 9693.03 | 7991.08 | -1701.95 | [-1952.18, -1451.72] | 0 |
+| 0.30 | 9763.29 | 7954.72 | -1808.57 | [-2032.52, -1584.62] | 0 |
+| 0.50 | 10105.20 | 8061.36 | -2043.84 | [-2232.70, -1854.98] | 0 |
 
-پس از آزمایش مقایسه‌ای اولیه، یک تفاوت روش‌شناختی بین دو موتور شبیه‌سازی شناسایی شد. آزمایش اولیه وبستر از قانون سخت‌گیرانه پایان سبز استفاده می‌کرد؛ در مقابل، سیاست قبلی QR می‌توانست شروع زرد را تا تکمیل خروج برنامه‌ریزی‌شده برای زمان آینده عقب بیندازد. این تفاوت در قرارداد تکمیل سرویس می‌توانست مقایسه کنترلرها را تحت تأثیر قرار دهد.
+**مرحلهٔ ۱۵.** قاعدهٔ مشترک در تقاضای سنگین و نامتقارن نیز به کار رفت. تغییر مکرر فاز و مجموع زمان پاک‌سازی به‌عنوان توضیح‌های احتمالی نتیجهٔ تقاضای سنگین بررسی شدند. تعداد موارد عملکرد ضعیف‌تر در تقاضای نامتقارن با ضریب تغییرات 0.15 با اجرای دوبارهٔ آزمایش مقدماتی اولیه بررسی شد.
 
-برای مقایسه اصلاح‌شده، **قانون مشترک پایان سبز با مجاز بودن خروج در لحظه مرزی و بدون تمدید سبز** تعیین شد. خروجی که قبل از پایان سبز یا دقیقاً در همان لحظه تکمیل شود، مجاز است. هر خروج برنامه‌ریزی‌شده برای بعد از آن لحظه لغو می‌شود و خودرو در صف ورود و خروج به‌ترتیب خود باقی می‌ماند. هنگامی که مسیر دوباره سبز شود، فاصله خروج تازه نمونه‌گیری می‌شود و پیشرفت سرویس ناتمام ادامه داده نمی‌شود. هیچ‌کدام از کنترلرها مجاز نیستند صرفاً برای تکمیل خروجی که برای زمان آینده برنامه‌ریزی شده، سبز انتخاب‌شده را تمدید کنند. برنامه وبستر همچنان زمان‌های ثابت تعیین‌شده پیش از مشاهده ترافیک را به کار می‌برد و QR نیز با بررسی صف‌ها در هر ثانیه، زمان پایان سبز را تعیین می‌کند.
+**تقاضای سنگین**
 
-نتایج عددی قبلی مرحله ۱۳ (وبستر سخت‌گیرانه و QR با تکمیل سرویس قبلی) به‌عنوان مبنای تاریخی تحلیل حساسیت حفظ می‌شوند. **این نتایج نباید به‌عنوان خروجی آزمایش اصلاح‌شده با قانون مشترک تفسیر شوند.** کاربر نسخه اصلاح‌شده مرحله ۱۴ را در PyCharm اجرا و موفقیت **هر ۹۶ تست** را تأیید کرد (Ran 96 tests; OK). در مقایسه اصلاح‌شده با ۳۰ تکرار برای تقاضای متوسط، میانگین TTS وبستر به‌ترتیب برای CVهای ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ برابر 9275.56، 9693.03، 9763.29 و 10105.20 خودرو-ثانیه بود؛ میانگین‌های QR به‌ترتیب 7789.30، 7991.08، 7954.72 و 8061.36 به دست آمد. میانگین اختلاف‌های جفت‌شده (QR منهای وبستر) به‌ترتیب -1486.27، -1701.95، -1808.57 و -2043.84 خودرو-ثانیه و بازه‌های اطمینان تقریبی ۹۵ درصد به‌ترتیب [-1706.63, -1265.90]، [-1952.18, -1451.72]، [-2032.52, -1584.62] و [-2232.70, -1854.98] بودند. در هیچ‌کدام از ۳۰ تکرار هر CV عملکرد ضعیف‌تر QR مشاهده نشد، اما این به معنی صفر بودن احتمال واقعی نیست. این نتایج مقدماتی و مربوط به مدل مصنوعی هستند و اعتبارسنجی میدانی محسوب نمی‌شوند. قانون مشترک، سازگاری روش‌شناختی را بهتر می‌کند؛ بااین‌حال، واقع‌گرایی آن و حساسیت به فاصله یک‌ثانیه‌ای تصمیم‌گیری QR هنوز نیازمند بررسی بیشتر است.
+| ضریب تغییرات | میانگین انتظار وبستر | میانگین انتظار مدل اولیه | میانگین اختلاف | بازهٔ اطمینان 95 درصدی میانگین اختلاف | موارد ضعیف‌تر از 30 اجرا |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 52513.47 | 363954.79 | +311441.32 | [292998.97, 329883.68] | 30 |
+| 0.15 | 54828.34 | 471352.33 | +416523.99 | [396892.16, 436155.82] | 30 |
+| 0.30 | 55379.83 | 464374.90 | +408995.07 | [386596.60, 431393.54] | 30 |
+| 0.50 | 56862.88 | 425753.72 | +368890.84 | [346228.32, 391553.36] | 30 |
 
-### ۸. گسترش آزمایش به تقاضای بالا و نامتقارن (مرحله ۱۵)
+**تقاضای نامتقارن**
 
-مطالعه مقایسه‌ای از تقاضای متوسط به دو سناریوی **ایستای** دیگر گسترش یافت: تقاضای بالا با ۷۰۰ خودرو در ساعت برای هر مسیر و تقاضای نامتقارن با ۶۵۰ خودرو در ساعت در A و ۲۵۰ خودرو در ساعت در B. با همان فرضیات مقدماتی Webster در مرحله ۱۲، برنامه ازپیش‌تعیین‌شده سناریوی بالا دارای سیکل ۱۰۵ ثانیه‌ای و دو سبز ۴۶٫۵ ثانیه‌ای است؛ برنامه سناریوی نامتقارن سیکل ۵۰ ثانیه‌ای، سبز تقریبی ۲۷٫۴۴ ثانیه‌ای در A و ۱۰٫۵۶ ثانیه‌ای در B دارد.
-
-قانون مشترک مرحله ۱۴، یعنی مجاز بودن خروج در لحظه مرزی بدون تمدید سبز، برای هر دو کنترلر بدون تغییر باقی می‌ماند. در هر سطح CV (۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰)، برای هر سناریو ۳۰ تکرار مستقل یک‌ساعته با ورودهای یکسان در هر جفت کنترلر پیشنهاد شده است. برای هر وضعیت، میانگین TTS هر کنترلر، میانگین اختلاف درون‌تکراری `TTS_QR - TTS_Webster`، بازه اطمینان تقریبی ۹۵ درصد برای میانگین اختلاف و فراوانی تکرارهایی که QR دارای TTS بیشتری است محاسبه خواهد شد.
-
-کاربر مقایسه‌های مرحله ۱۵ را اجرا کرد و موفقیت مجموعه کامل **۱۰۹ تست** را تأیید کرد. برای تقاضای بالا، زوج میانگین‌های TTS وبستر و QR (خودرو-ثانیه) در CVهای ۰، ۰٫۱۵، ۰٫۳۰ و ۰٫۵۰ به‌ترتیب برابر (52513.47, 363954.79)، (54828.34, 471352.33)، (55379.83, 464374.90) و (56862.88, 425753.72) بودند. میانگین اختلاف‌های جفت‌شده (QR منهای وبستر) به‌ترتیب +311441.32، +416523.99، +408995.07 و +368890.84 بود و در هر چهار حالت QR در تمام ۳۰ تکرار مشاهده‌شده عملکرد ضعیف‌تری داشت. برای تقاضای نامتقارن، زوج میانگین‌های TTS وبستر و QR به‌ترتیب برابر (13509.57, 11559.90)، (13910.80, 11908.88)، (14237.38, 12048.74) و (14651.98, 12347.10) بودند. میانگین اختلاف‌های جفت‌شده به‌ترتیب -1949.67، -2001.92، -2188.64 و -2304.88 بود و QR در هیچ‌یک از ۳۰ تکرار مشاهده‌شده هر حالت عملکرد ضعیف‌تری نداشت. بازه‌های اطمینان جفت‌شده کامل در مستندات آزمایش مرحله ۱۵ حفظ شده‌اند.
-
-این وارونگی شدید عملکرد وابسته به تقاضا، مشاهده‌ای مهم در آزمایش مقدماتی است، نه مدرکی از اثر همیشگی یکی از کنترلرها. تغییر فاز زیاد در QR و مجموع زمان‌های تخلیه ناشی از آن ممکن است به ازدحام شدید در تقاضای متعادل بالا کمک کند؛ برای بررسی این فرضیه ابزار تشخیصی زمان‌بندی چراغ و صف باقی‌مانده به پروژه اضافه شد. پیش از نتیجه‌گیری نهایی، خروجی‌های این ابزار و حساسیت به شرایط اولیه، افق شبیه‌سازی و پارامترهای کنترلر باید ارزیابی شوند. مقایسه سناریوهای تقاضا در این پژوهش کمک می‌کند بررسی کنیم آیا اثر تغییرپذیری فاصله خروج بر عملکرد نسبی کنترلرها به شدت ترافیک و عدم‌تعادل جهت‌ها وابسته است یا خیر. تمام نرخ‌های طراحی و آستانه‌های کنترلر فرضی باقی می‌مانند و نباید به‌عنوان پارامترهای اعتبارسنجی‌شده میدانی معرفی شوند.
-
+| ضریب تغییرات | میانگین انتظار وبستر | میانگین انتظار مدل اولیه | میانگین اختلاف | بازهٔ اطمینان 95 درصدی میانگین اختلاف | موارد ضعیف‌تر از 30 اجرا |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 13509.57 | 11559.90 | -1949.67 | [-2273.24, -1626.11] | 0 |
+| 0.15 | 13910.80 | 11908.88 | -2001.92 | [-2408.12, -1595.73] | 1 |
+| 0.30 | 14237.38 | 12048.74 | -2188.64 | [-2631.46, -1745.82] | 0 |
+| 0.50 | 14651.98 | 12347.10 | -2304.88 | [-2787.72, -1822.05] | 0 |
