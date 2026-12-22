@@ -1,6 +1,6 @@
 # Research Report Draft — Simulation Methodology and Fixed-Time Design
 
-**Status:** Working draft for the final academic report. Values and assumptions are provisional. The main comparative results are not yet available.
+**Status:** Working draft for the final academic report. Values and assumptions are provisional. Stage 13 exploratory comparison results are recorded; final harmonized comparative results are not yet available.
 
 ## English
 
@@ -50,7 +50,16 @@ For each replication, a single seeded Poisson arrival realization is supplied id
 
 For each matched replication, the primary comparison is `D = TTS_QR - TTS_Webster`. Negative differences favor QR; positive differences favor Webster. The pilot estimates the mean paired difference and its approximate 95% confidence interval based on the sample standard deviation of these differences. We also count the fraction of runs where QR has greater TTS than Webster as a preliminary empirical reliability indicator.
 
-These results must be interpreted cautiously. The Webster engine uses a strict green-end rule while QR completes a previously scheduled departure before switching, so their service assumptions are not yet fully matched. The deterministic CV=0 case is particularly sensitive to green-ending ties. Results from this initial pilot are **not yet available in the report** and will be recorded after reproducible execution and verification.
+These results must be interpreted cautiously. The Webster engine uses a strict green-end rule while QR completes a previously scheduled departure before switching, so their service assumptions are not yet fully matched. The deterministic CV=0 case is particularly sensitive to green-ending ties. The user executed the Stage 13 pilot in PyCharm and confirmed that all nine experiment tests passed. The console output gave the following results, for 30 one-hour replications per CV (TTS in vehicle-seconds):
+
+| CV | Webster mean TTS | QR mean TTS | Mean D (QR - Webster) | Approximate 95% CI of mean D | QR worse / 30 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 10294.51 | 7603.22 | -2691.30 | [-3014.47, -2368.13] | 0 |
+| 0.15 | 9693.03 | 7646.76 | -2046.27 | [-2282.81, -1809.73] | 0 |
+| 0.30 | 9763.29 | 7665.87 | -2097.42 | [-2308.67, -1886.16] | 0 |
+| 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 |
+
+These preliminary results correspond to average QR TTS reductions of approximately 26.1%, 21.1%, 21.5%, and 23.4% relative to Webster, respectively. The four approximate intervals for the mean paired difference are negative, and none of the 30 replications at each CV produced a larger QR TTS. These are **pilot observations only**, not an established causal advantage or an estimated zero probability of QR underperformance. The asymmetric handling of already-scheduled departures at phase termination, the strict green boundary in Webster, and the deterministic-headway sensitivity must be addressed before interpreting comparative controller superiority.
 
 ## فارسی
 
@@ -100,5 +109,14 @@ These results must be interpreted cautiously. The Webster engine uses a strict g
 
 برای هر تکرار جفت‌شده، معیار اصلی مقایسه `D = TTS_QR - TTS_Webster` است. اختلاف منفی به نفع QR و اختلاف مثبت به نفع Webster است. در آزمایش اولیه، میانگین اختلاف‌های جفت‌شده و بازه اطمینان تقریبی ۹۵ درصد بر اساس انحراف معیار نمونه این اختلاف‌ها تخمین زده می‌شود. همچنین سهم تکرارهایی که در آن‌ها TTS کنترلر QR از Webster بیشتر است، به‌عنوان یک شاخص تجربی اولیه از قابلیت اطمینان ثبت می‌شود.
 
-تفسیر این نتایج نیازمند احتیاط است. موتور Webster قانون سخت‌گیرانه پایان سبز را به کار می‌برد، درحالی‌که QR خروج ازپیش‌برنامه‌ریزی‌شده را قبل از تغییر فاز تکمیل می‌کند؛ بنابراین فرضیات سرویس دو موتور هنوز کاملاً یکسان نیستند. حالت قطعی CV برابر صفر به‌ویژه به برابری زمان خروج با پایان سبز حساس است. نتایج این آزمایش اولیه **هنوز در گزارش وارد نشده‌اند** و بعد از اجرای تکرارپذیر و بررسی صحت ثبت خواهند شد.
+تفسیر این نتایج نیازمند احتیاط است. موتور Webster قانون سخت‌گیرانه پایان سبز را به کار می‌برد، درحالی‌که QR خروج ازپیش‌برنامه‌ریزی‌شده را قبل از تغییر فاز تکمیل می‌کند؛ بنابراین فرضیات سرویس دو موتور هنوز کاملاً یکسان نیستند. حالت قطعی CV برابر صفر به‌ویژه به برابری زمان خروج با پایان سبز حساس است. کاربر آزمایش اولیه مرحله ۱۳ را در PyCharm اجرا کرد و موفقیت هر ۹ تست این آزمایش را تأیید کرد. خروجی برنامه برای هر CV با ۳۰ تکرار یک‌ساعته، نتایج زیر را نشان داد (واحد TTS: خودرو-ثانیه):
+
+| CV | میانگین TTS وبستر | میانگین TTS کنترلر QR | میانگین D (QR - Webster) | بازه اطمینان تقریبی ۹۵٪ میانگین D | تعداد عملکرد ضعیف‌تر QR از ۳۰ |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 0.00 | 10294.51 | 7603.22 | -2691.30 | [-3014.47, -2368.13] | 0 |
+| 0.15 | 9693.03 | 7646.76 | -2046.27 | [-2282.81, -1809.73] | 0 |
+| 0.30 | 9763.29 | 7665.87 | -2097.42 | [-2308.67, -1886.16] | 0 |
+| 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 |
+
+این نتایج مقدماتی به‌ترتیب با کاهش میانگین TTS در QR نسبت به وبستر به میزان تقریبی ۲۶٫۱٪، ۲۱٫۱٪، ۲۱٫۵٪ و ۲۳٫۴٪ متناظر هستند. چهار بازه اطمینان تقریبی برای میانگین اختلاف جفت‌شده منفی‌اند و در هیچ‌یک از ۳۰ تکرار هر CV، مقدار TTS کنترلر QR از وبستر بیشتر نبوده است. این ارقام **صرفاً مشاهدات آزمایش اولیه** هستند؛ نه اثبات مزیت علّی کنترلر و نه تخمین احتمال صفر برای عملکرد ضعیف‌تر QR. پیش از تفسیر برتری کنترلرها باید تفاوت نحوه تکمیل خروج‌های برنامه‌ریزی‌شده هنگام تغییر فاز، قانون سخت‌گیرانه پایان سبز در وبستر و حساسیت حالت فاصله خروج قطعی بررسی شود.
 
