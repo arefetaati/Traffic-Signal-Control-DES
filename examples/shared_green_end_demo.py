@@ -62,7 +62,7 @@ print("\nQR later-departure hand check:")
 print("  A yellow starts at:", next(
     e.time for e in qr_later_result.log if e.phase == "A_YELLOW"
 ), "(expected 10)")
-print("  A2 exits at:", qr_later_result.departures["A2"], "(expected 30)")
+print("  A2 exits at:", qr_later_result.departures["A2"], "(expected 34)")
 
 print("\nUPDATED PAIRED WEBSTER VS QR PILOT")
 print("Moderate 350/350 vehicles/hour; 30 replications per CV")
