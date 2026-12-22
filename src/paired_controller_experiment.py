@@ -1,15 +1,14 @@
-"""Compare Webster and Queue-Responsive control with matched traffic arrivals.
-
-Stage 13 used the historical strict baseline. Stage 14 aligned both
-controllers on the inclusive green-end rule with no green extension.
-Stage 15 adds High and Asymmetric constant-demand scenarios.
+"""Compare Webster, QR-1 and QR-2 on the same traffic.
+The older paired experiment is kept for the two-car sensitivity check.
 """
+
+from statistics import mean
 
 from src.arrival_generator import generate_poisson_arrivals
 from src.headway_generator import HeadwayGenerator
 from src.queue_responsive_engine import QueueResponsiveDES, QueueResponsivePlan
 from src.replication_experiment import CV_VALUES, HORIZON, summarize
-from src.simulation_engine import FixedTimeDES
+from src.simulation_engine import Arrival, FixedTimeDES
 from src.webster_controller import design_webster_plan
 
 
@@ -82,33 +81,39 @@ def run_paired_controllers(number_of_runs=30,
                 qr_plan, qr_headways.sample
             ).run(all_cars, HORIZON)
 
-            webster_waiting = (
-                len(webster_result.remaining["A"]) +
-                len(webster_result.remaining["B"])
-            )
-            qr_waiting = (
-                len(qr_result.remaining["A"]) +
-                len(qr_result.remaining["B"])
-            )
-
-            # Positive difference: QR produced MORE queue waiting than Webster.
-            rows.append({
-                "run": run_index + 1,
-                "cv": cv,
-                "demand_a": demand_a,
-                "demand_b": demand_b,
-                "webster_arrivals": webster_result.arrived_count,
-                "qr_arrivals": qr_result.arrived_count,
-                "webster_departures": webster_result.departed_count,
-                "qr_departures": qr_result.departed_count,
-                "webster_waiting": webster_waiting,
-                "qr_waiting": qr_waiting,
-                "webster_tts": webster_result.tts,
-                "qr_tts": qr_result.tts,
-                "difference": qr_result.tts - webster_result.tts,
-            })
+            rows.append(paired_row(run_index + 1, cv, demand_a, demand_b,
+                                   webster_result, qr_result))
 
     return rows
+
+
+def paired_row(run_number, cv, demand_a, demand_b, webster_result, qr_result):
+    """Keep one QR result together with its matching Webster result."""
+    webster_waiting = (
+        len(webster_result.remaining["A"]) +
+        len(webster_result.remaining["B"])
+    )
+    qr_waiting = (
+        len(qr_result.remaining["A"]) +
+        len(qr_result.remaining["B"])
+    )
+
+    # Positive difference: QR produced MORE queue waiting than Webster.
+    return {
+        "run": run_number,
+        "cv": cv,
+        "demand_a": demand_a,
+        "demand_b": demand_b,
+        "webster_arrivals": webster_result.arrived_count,
+        "qr_arrivals": qr_result.arrived_count,
+        "webster_departures": webster_result.departed_count,
+        "qr_departures": qr_result.departed_count,
+        "webster_waiting": webster_waiting,
+        "qr_waiting": qr_waiting,
+        "webster_tts": webster_result.tts,
+        "qr_tts": qr_result.tts,
+        "difference": qr_result.tts - webster_result.tts,
+    }
 
 
 def summarize_paired_comparison(rows, cv):
@@ -140,3 +145,75 @@ def summarize_paired_comparison(rows, cv):
         "equal_count": equal_count,
         "qr_worse_fraction": qr_worse_count / len(selected),
     }
+
+
+def make_traffic(profile, seed):
+    """Build one hour of traffic from equal time blocks."""
+    cars = []
+    duration = HORIZON / len(profile)
+    for block, rates in enumerate(profile):
+        for index, road in enumerate(["A", "B"]):
+            # Use a separate random stream for each road and time block.
+            road_seed = seed + 2 * block + index
+            batch = generate_poisson_arrivals(road, rates[index], duration, road_seed)
+            for car in batch:
+                # Shift the time and make each ID unique across blocks.
+                time = block * duration + car.time
+                car_id = str(block) + "-" + car.vehicle_id
+                cars.append(Arrival(time, road, car_id))
+    return cars
+
+
+def run_three_controllers(number_of_runs=100, scenario="Moderate"):
+    """Return two sets of paired rows, one for each QR model vs Webster."""
+    if type(number_of_runs) is not int or number_of_runs < 2:
+        raise ValueError("Use at least two whole-number replications")
+
+    if scenario == "Peak":
+        # Three 20-minute blocks. Queues continue across block boundaries.
+        profile = [(350, 350), (700, 700), (350, 350)]
+    elif scenario in SCENARIOS:
+        profile = [SCENARIOS[scenario]]
+    else:
+        raise ValueError("Choose Moderate, High, Asymmetric or Peak")
+
+    # Use the planned average rates for one fixed Webster plan.
+    demand_a = mean(a for a, b in profile)
+    demand_b = mean(b for a, b in profile)
+    plan = design_webster_plan(demand_a, demand_b)["plan"]
+    results = {"QR-1": [], "QR-2": []}
+
+    for run in range(number_of_runs):
+        # Reuse the same arrivals across all controllers and CV levels.
+        seed = 1000000 + 100 * run
+        cars = make_traffic(profile, seed)
+
+        for cv in CV_VALUES:
+            # Run Webster once. Both QR models share this reference.
+            headways = HeadwayGenerator(MEAN_HEADWAY, cv, seed + 10, seed + 11)
+            fixed = FixedTimeDES(plan, headways.sample, allow_departure_at_green_end=True)
+            webster = fixed.run(cars, HORIZON)
+
+            for model in results:
+                # Restart the streams so each model gets the same starting draws.
+                headways = HeadwayGenerator(MEAN_HEADWAY, cv, seed + 10, seed + 11)
+                qr_plan = QueueResponsivePlan(qr_model=model)
+                qr = QueueResponsiveDES(qr_plan, headways.sample).run(cars, HORIZON)
+                row = paired_row(run + 1, cv, demand_a, demand_b, webster, qr)
+                row["scenario"] = scenario
+                row["qr_model"] = model
+                results[model].append(row)
+
+    return results
+
+
+if __name__ == "__main__":
+    # Quick check only. Use 100 runs per scenario for the study.
+    sample = run_three_controllers(2, "Moderate")
+    print("Moderate demand | 2 runs per CV | mean TTS in vehicle-seconds")
+    print("CV     Webster      QR-1      QR-2")
+    for cv in CV_VALUES:
+        first = summarize_paired_comparison(sample["QR-1"], cv)
+        second = summarize_paired_comparison(sample["QR-2"], cv)
+        print(f"{cv:.2f} {first['webster_mean_tts']:9.2f} "
+              f"{first['qr_mean_tts']:9.2f} {second['qr_mean_tts']:9.2f}")
