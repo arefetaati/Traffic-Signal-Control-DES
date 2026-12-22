@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES engine and Poisson arrivals are connected. A separate headway generator for CV = 0, 0.15, 0.30, and 0.50 has also been added, with seven tests. The variable-headway traffic comparison, QR controller, and final statistical experiments have **not yet been implemented or validated**.
+**Status:** The fixed-time DES engine, Poisson arrivals, and discharge-headway generator are connected in a four-CV, single-seed pilot. Thirty-three tests are available, including seven new variable-headway integration tests. The queue-responsive controller and final replicated comparison have **not yet been implemented or validated**.
 
 ## Overview
 
@@ -27,6 +27,7 @@ The central experimental variable is the **coefficient of variation (CV)** of di
 - [Stage 2: Poisson vehicle arrivals](docs/02_poisson_arrivals.md) — see [generator](src/arrival_generator.py), [example](examples/poisson_arrival_demo.py), and [6 tests](tests/test_arrival_generator.py).
 - [Stage 3: One-hour fixed-time DES with random arrivals](docs/03_random_traffic_des.md) — see [example](examples/random_traffic_des_demo.py) and [4 integration tests](tests/test_random_traffic_des.py).
 - [Stage 4: Generate and verify discharge headways at four CV levels](docs/04_discharge_headway_variability.md) — see [generator](src/headway_generator.py), [example](examples/headway_variability_demo.py), and [7 tests](tests/test_headway_generator.py).
+- [Stage 5: Connect variable headways to the fixed-time DES](docs/05_variable_headway_des.md) — see [four-CV demo](examples/variable_headway_des_demo.py) and [7 tests](tests/test_variable_headway_des.py).
 
 Stage 2 generates and displays arrivals separately. Stage 3 passes those same arrivals into the fixed-time DES: with seeds 1234 and 5678, the one-hour example generates 688 vehicles, records 683 departures, leaves 5 vehicles waiting, and gives TTS = 9,765.80 vehicle-seconds. This is **one demonstration run**, not a final controller comparison. All new Python code uses beginner-friendly comments and standard-library modules.
 
@@ -164,7 +165,8 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Generate and independently test stationary Poisson arrival streams (6 tests)
 - [x] Connect generated arrivals to the fixed-time DES engine and verify TTS (4 integration tests)
 - [x] Add fixed-mean headway generator and 7 verification tests (26 tests available across stages 1–4)
-- [ ] Review variable-headway scheduling in the DES, then integrate and verify CV comparisons
+- [x] Run a single-seed, four-CV variable-headway pilot with 7 additional integration tests (33 tests in total)
+- [ ] Review edge cases in headway sampling and restart assumptions before final scientific interpretation
 - [ ] Implement and verify both controllers
 - [ ] Run pilot experiments and finalize the horizon and replication count
 - [ ] Run the full factorial simulation comparison
