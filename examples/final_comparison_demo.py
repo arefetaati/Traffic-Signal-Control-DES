@@ -1,6 +1,8 @@
 """Run from the project root: python -m examples.final_comparison_demo"""
 
+import csv
 from math import sqrt
+from pathlib import Path
 from statistics import mean
 
 from src.paired_controller_experiment import (
@@ -13,7 +15,7 @@ RUNS = 100
 SCENARIOS = ["Moderate", "High", "Asymmetric", "Peak"]
 
 
-def show_performance(name, rows):
+def show_performance(name, rows, all_runs):
     """Print one controller's results for a single CV."""
     # Both QR models use the same Webster result for each run.
     key = "webster" if name == "Webster" else "qr"
@@ -36,8 +38,24 @@ def show_performance(name, rows):
         remaining.append(waiting)
 
         # Count waiting up to the end of the hour, even for cars still in line.
-        if arrivals > 0:
-            delays.append(tts / arrivals)
+        delay = tts / arrivals if arrivals else None
+        if delay is not None:
+            delays.append(delay)
+
+        # The same scenario, CV and run number identify a matched group.
+        all_runs.append({
+            "scenario": row["scenario"],
+            "cv": row["cv"],
+            "run": row["run"],
+            "controller": name,
+            "arrivals": arrivals,
+            "departures": exits,
+            "remaining": waiting,
+            "tts_vehicle_s": tts,
+            "delay_s_per_arrival": delay,
+            "average_queue": tts / HORIZON,
+            "tts_minus_webster": row["difference"] if key == "qr" else None,
+        })
 
     stats = summarize(times)
     # TTS is the area under the combined queue length over time.
@@ -47,6 +65,22 @@ def show_performance(name, rows):
           f"[{stats['ci_low']:10.2f}, {stats['ci_high']:10.2f}] "
           f"{average_delay:>8} {average_queue:8.2f} "
           f"{mean(departures):8.2f} {mean(remaining):8.2f}")
+
+    # Keep full precision in the CSV. Only the screen output is rounded.
+    return {
+        "scenario": rows[0]["scenario"],
+        "cv": rows[0]["cv"],
+        "controller": name,
+        "runs": len(rows),
+        "mean_tts": stats["mean"],
+        "sd_tts": stats["sd"],
+        "tts_ci_low": stats["ci_low"],
+        "tts_ci_high": stats["ci_high"],
+        "mean_delay_s_per_arrival": mean(delays) if delays else None,
+        "mean_queue": average_queue,
+        "mean_departures": mean(departures),
+        "mean_remaining": mean(remaining),
+    }
 
 
 def risk_interval(worse, runs):
@@ -74,6 +108,33 @@ def show_comparison(model, rows, cv):
           f"Worse: {worse}/{runs} ({worse / runs:.1%}) "
           f"95% CI [{low:.1%}, {high:.1%}]")
 
+    return {
+        "mean_tts_minus_webster": stats["mean_difference"],
+        "sd_difference": stats["difference_sd"],
+        "difference_ci_low": stats["ci_low"],
+        "difference_ci_high": stats["ci_high"],
+        "worse_count": worse,
+        "tie_count": stats["equal_count"],
+        "worse_probability": worse / runs,
+        "risk_ci_low": low,
+        "risk_ci_high": high,
+    }
+
+
+def save_csv(path, rows):
+    # Webster has no comparison with itself. Leave those cells blank.
+    columns = []
+    for row in rows:
+        for column in row:
+            if column not in columns:
+                columns.append(column)
+
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Saved {len(rows)} rows to {path}")
+
 
 def main():
     print(f"{RUNS} matched hours per CV. Peak = time-varying demand.")
@@ -82,6 +143,8 @@ def main():
     print("Exits = vehicles per hour. Left = vehicles still waiting at the end.")
     print("Negative differences favor QR. Ties do not count as worse.")
 
+    all_runs = []
+    summaries = []
     for scenario in SCENARIOS:
         print(f"\nRunning {scenario}...", flush=True)
         results = run_three_controllers(RUNS, scenario)
@@ -93,11 +156,19 @@ def main():
 
             print(f"\n{scenario} | CV = {cv:.2f}")
             print("Model      Mean TTS        SD        95% CI for mean      Delay    Queue    Exits     Left")
-            show_performance("Webster", first)
-            show_performance("QR-1", first)
-            show_performance("QR-2", second)
-            show_comparison("QR-1", first, cv)
-            show_comparison("QR-2", second, cv)
+            # Store Webster only once, even though both QR models use it.
+            webster = show_performance("Webster", first, all_runs)
+            qr1 = show_performance("QR-1", first, all_runs)
+            qr2 = show_performance("QR-2", second, all_runs)
+            qr1.update(show_comparison("QR-1", first, cv))
+            qr2.update(show_comparison("QR-2", second, cv))
+            summaries.extend([webster, qr1, qr2])
+
+    # Always save in the project's results folder, even when using PyCharm.
+    folder = Path(__file__).resolve().parents[1] / "results"
+    folder.mkdir(exist_ok=True)
+    save_csv(folder / "final_results.csv", all_runs)
+    save_csv(folder / "final_summary.csv", summaries)
 
     total = len(SCENARIOS) * len(CV_VALUES) * RUNS * 3
     print(f"\nCompleted {total} simulations.")
