@@ -14,10 +14,12 @@ HORIZON = 3600
 ARRIVAL_RATE = 350
 
 
-def run_replications(number_of_runs=30):
+def run_replications(number_of_runs=30, allow_departure_at_green_end=False):
     """Run the four CV cases with new arrivals on each repetition."""
     if type(number_of_runs) is not int or number_of_runs < 2:
         raise ValueError("Use at least two whole-number replications")
+    if type(allow_departure_at_green_end) is not bool:
+        raise ValueError("Green-end option must be True or False")
 
     rows = []
     signal_plan = FixedTimePlan(green_a=14, green_b=14)
@@ -40,7 +42,11 @@ def run_replications(number_of_runs=30):
         for cv in CV_VALUES:
             headways = HeadwayGenerator(2.0, cv,
                                         headway_seed_a, headway_seed_b)
-            simulation = FixedTimeDES(signal_plan, headways.sample)
+            # Keep the original strict rule unless the optional test is on.
+            simulation = FixedTimeDES(
+                signal_plan, headways.sample,
+                allow_departure_at_green_end=allow_departure_at_green_end
+            )
             result = simulation.run(all_cars, HORIZON)
 
             waiting = len(result.remaining["A"]) + len(result.remaining["B"])
