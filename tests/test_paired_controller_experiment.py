@@ -46,12 +46,29 @@ class TestPairedControllerExperiment(unittest.TestCase):
                 row["qr_departures"] + row["qr_waiting"]
             )
 
-    def test_first_webster_run_matches_original_moderate_demo(self):
+    def test_first_webster_run_uses_inclusive_boundary(self):
+        # Build the first Webster run independently with the SAME
+        # explicitly inclusive rule as the new paired comparison.
+        from src.headway_generator import HeadwayGenerator
+        from src.simulation_engine import FixedTimeDES
+        from src.webster_controller import design_webster_plan
+
         row = self.rows[0]
+        cars = (
+            generate_poisson_arrivals("A", MODERATE_RATE, HORIZON, 1234) +
+            generate_poisson_arrivals("B", MODERATE_RATE, HORIZON, 5678)
+        )
+        plan = design_webster_plan(MODERATE_RATE, MODERATE_RATE)["plan"]
+        headways = HeadwayGenerator(2, 0, 901, 902)
+        expected = FixedTimeDES(
+            plan, headways.sample, allow_departure_at_green_end=True
+        ).run(cars, HORIZON)
+
         self.assertEqual(row["cv"], 0)
         self.assertEqual(row["webster_arrivals"], 688)
-        self.assertEqual(row["webster_departures"], 683)
-        self.assertAlmostEqual(row["webster_tts"], 9765.80, places=2)
+        self.assertEqual(row["webster_departures"], expected.departed_count)
+        self.assertAlmostEqual(row["webster_tts"], expected.tts)
+        # The historical strict baseline is separately preserved in Stages 1-13.
 
     def test_difference_is_qr_minus_webster(self):
         for row in self.rows:
