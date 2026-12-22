@@ -10,7 +10,7 @@ Our central question is: **Does a traffic signal that reacts to queue lengths pe
 
 We are building a **discrete-event simulation in Python** to compare Webster fixed-time control with a queue-responsive controller across different traffic demands and discharge-headway variability levels. An immediate challenge is that **equal average departure headways do not guarantee equal effective capacity during a finite green interval**. We are testing this modeling issue before drawing conclusions about which controller performs better.
 
-**Status:** The fixed-time DES, Poisson arrivals, headway generator, Queue-Responsive controller, and provisional Webster-style signal designer are implemented. Stage 13 now provides a reproducible, 30-replication paired Webster-versus-QR pilot for Moderate demand, with nine new software tests (89 tests defined across thirteen stages). The user has executed the pilot and confirmed all nine new tests passed in PyCharm; the 30-run results for each CV are recorded in the Stage 13 documentation and bilingual methodology report. It is **not a final controller comparison**, especially because the service-completion rules are not yet fully matched.
+**Status:** The fixed-time DES, Poisson arrivals, headway generator, QR controller, and provisional Webster-style signal designer are implemented. The Stage 13 exploratory paired pilot (30 replications per CV) and nine tests were run successfully by the user, and the old results are preserved. Stage 14 applies the user's agreed **inclusive, non-extending green-end rule** to both controllers in new paired comparisons, retaining the old strict option for historical diagnostics. Seven new verification tests were added (96 test methods defined). **Stage 14's revised tests and comparative numbers still require execution in PyCharm.**
 
 ## Overview
 
@@ -36,6 +36,7 @@ The central experimental variable is the **coefficient of variation (CV)** of di
 - [Stage 11: First Queue-Responsive controller](docs/11_queue_responsive_controller.md) — see [QR simulator](src/queue_responsive_engine.py), [one-hour demo](examples/queue_responsive_demo.py), and [8 new tests](tests/test_queue_responsive_engine.py).
 - [Stage 12: Demand-based Webster-style fixed-time plan](docs/12_webster_fixed_time.md) — see [Webster design function](src/webster_controller.py), [demo](examples/webster_demo.py), and [11 tests](tests/test_webster_controller.py).
 - [Stage 13: Paired Webster vs QR pilot (Moderate demand)](docs/13_paired_controller_comparison.md) — see [paired experiment](src/paired_controller_experiment.py), [pilot demo](examples/paired_controller_comparison_demo.py), and [9 new tests](tests/test_paired_controller_experiment.py).
+- [Stage 14: Shared inclusive green-end rule](docs/14_shared_green_end_rule.md) — see [hand-check and repeated-comparison demo](examples/shared_green_end_demo.py), [7 boundary tests](tests/test_shared_green_end_rule.py), and revised [QR engine](src/queue_responsive_engine.py).
 - [Research report draft: English and Persian](docs/report_methodology_draft.md) — evolving methodology text organized for the final academic report.
 
 Stage 2 generates and displays arrivals separately. Stage 3 passes those same arrivals into the fixed-time DES: with seeds 1234 and 5678, the one-hour example generates 688 vehicles, records 683 departures, leaves 5 vehicles waiting, and gives TTS = 9,765.80 vehicle-seconds. This is **one demonstration run**, not a final controller comparison. All new Python code uses beginner-friendly comments and standard-library modules.
@@ -114,6 +115,8 @@ The QR controller evaluates waiting queues every **1 second** during active gree
 
 Switching is suppressed before the minimum green or when the opposing queue is empty. After these conditions, the policy requests a phase switch at the maximum-green threshold, when the active queue is empty, or when the opposing queue exceeds the active queue by the threshold. Yellow and all-red clearances occur before the next approach receives green. A green may exceed 60 seconds if the opposing queue remains empty.
 
+**Stage 14 shared main-comparison convention:** departure at the exact green-end timestamp is allowed (inclusive), but any later scheduled departure is canceled and gets a new headway on a later green; the controller never extends green to finish a later scheduled departure. Earlier non-preemptive QR finishing-service results from Stage 13 remain archived as sensitivity evidence. The fixed-time comparison explicitly passes `allow_departure_at_green_end=True`; historical strict-option tests are retained.
+
 These parameters are **not yet optimized or verified in a completed DES implementation**.
 
 ## Performance measures
@@ -187,7 +190,7 @@ The study does not currently claim field validation, calibrated forecasts, or co
 - [x] Start bilingual English/Persian methodology report draft alongside code development
 - [ ] Finalize simulation horizon and replication count after sensitivity studies
 - [x] Implement first paired Webster-versus-QR pilot for Moderate demand (nine tests added; execution pending)
-- [ ] Investigate and harmonize service-completion rules before interpreting controller differences
+- [x] Select shared inclusive/non-extending green-end rule and implement it in paired experiments (Stage 14; tests pending)
 - [ ] Run the full factorial simulation comparison
 - [ ] Analyze RQ1–RQ3 with uncertainty intervals and sensitivity checks
 
