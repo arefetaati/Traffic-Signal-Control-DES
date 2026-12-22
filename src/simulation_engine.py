@@ -56,7 +56,8 @@ class Result:
 class FixedTimeDES:
     """Simulate fixed-time signals. Ties at green end are configurable."""
 
-    def __init__(self, plan, sample_headway, allow_departure_at_green_end=False):
+    def __init__(self, plan, sample_headway, allow_departure_at_green_end=False,
+                 resume_interrupted_headway=False):
         self.plan = plan
         self.sample_headway = sample_headway
         # Default: the light changes before a departure at the same time.
@@ -64,6 +65,11 @@ class FixedTimeDES:
         if type(allow_departure_at_green_end) is not bool:
             raise ValueError("Green-end option must be True or False")
         self.allow_departure_at_green_end = allow_departure_at_green_end
+        # False: draw a new headway next green (our original rule).
+        # True: keep the unfinished part of the old headway (test only).
+        if type(resume_interrupted_headway) is not bool:
+            raise ValueError("Resume option must be True or False")
+        self.resume_interrupted_headway = resume_interrupted_headway
 
     def run(self, arrivals, horizon):
         if not isfinite(horizon) or horizon <= 0:
@@ -83,6 +89,8 @@ class FixedTimeDES:
         queues = {"A": deque(), "B": deque()}
         phase = "A_GREEN"                # Initial traffic light state
         pending = {"A": False, "B": False}  # Is a departure already scheduled?
+        pending_time = {"A": None, "B": None}  # When would it finish?
+        remaining_headway = {"A": None, "B": None}  # Paused time, if any
         version = {"A": 0, "B": 0}       # Used to ignore canceled departures
 
         # Earliest permitted departure, based on spacing from the previous car.
@@ -136,6 +144,7 @@ class FixedTimeDES:
             departure_time = max(time, next_free_time[road])
             schedule(departure_time, "departure", (road, version[road]))
             pending[road] = True
+            pending_time[road] = departure_time
 
         def get_next_phase(current):
             if current == "A_GREEN":
@@ -168,9 +177,15 @@ class FixedTimeDES:
             if kind == "signal":
                 if phase.endswith("_GREEN"):
                     road = phase[0]
-                    # The old green is over. An unfinished exit is canceled.
+                    # The old green is over. Cancel any unfinished departure.
+                    # In the optional test, remember its remaining time.
+                    if self.resume_interrupted_headway and pending[road]:
+                        remaining_headway[road] = max(0.0, pending_time[road] - time)
+                    else:
+                        remaining_headway[road] = None
                     version[road] += 1
                     pending[road] = False
+                    pending_time[road] = None
                     next_free_time[road] = None
 
                 phase, duration = get_next_phase(phase)
@@ -179,9 +194,14 @@ class FixedTimeDES:
 
                 if phase.endswith("_GREEN"):
                     road = phase[0]
-                    # A queue waiting through red needs a headway to start.
+                    # A queue waiting through red normally gets a new headway.
+                    # The optional test instead uses any paused time left over.
                     if queues[road]:
-                        next_free_time[road] = time + headway(road)
+                        if remaining_headway[road] is not None:
+                            next_free_time[road] = time + remaining_headway[road]
+                            remaining_headway[road] = None
+                        else:
+                            next_free_time[road] = time + headway(road)
                         schedule_queued_departure(road, time)
 
             elif kind == "arrival":
@@ -216,6 +236,7 @@ class FixedTimeDES:
                     continue
 
                 pending[road] = False
+                pending_time[road] = None
                 car = queues[road].popleft()
                 departures[car.vehicle_id] = time
                 sojourns[car.vehicle_id] = time - car.time
