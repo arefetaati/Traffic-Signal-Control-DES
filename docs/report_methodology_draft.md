@@ -1,6 +1,6 @@
 # Research Report Draft — Simulation Methodology and Fixed-Time Design
 
-**Status:** Working draft for the final academic report. Values and assumptions are provisional. Stage 13 exploratory comparison results are recorded; final harmonized comparative results are not yet available.
+**Status:** Working academic report draft. Stage 13 historical comparison results and Stage 14 agreed shared-boundary methodology are documented. New shared-rule numerical comparisons are pending verification.
 
 ## English
 
@@ -61,6 +61,14 @@ These results must be interpreted cautiously. The Webster engine uses a strict g
 
 These preliminary results correspond to average QR TTS reductions of approximately 26.1%, 21.1%, 21.5%, and 23.4% relative to Webster, respectively. The four approximate intervals for the mean paired difference are negative, and none of the 30 replications at each CV produced a larger QR TTS. These are **pilot observations only**, not an established causal advantage or an estimated zero probability of QR underperformance. The asymmetric handling of already-scheduled departures at phase termination, the strict green boundary in Webster, and the deterministic-headway sensitivity must be addressed before interpreting comparative controller superiority.
 
+### 7. Shared Inclusive Green-End Rule (Stage 14)
+
+Following the initial paired pilot, we identified a methodological difference between the two simulation engines. The historical Webster pilot used a strict green-ending boundary, whereas the earlier QR policy could delay yellow until an already-scheduled later departure was completed. These inconsistent service-completion conventions could bias controller comparisons.
+
+For the revised comparison we specified a **shared inclusive, non-extending green-end rule**. A departure completed before or exactly at the chosen end of green is permitted. Any departure scheduled after that instant is canceled, with the vehicle retained in its FIFO queue. When the approach next receives green, a fresh discharge headway is sampled rather than resuming interrupted progress. Neither controller can extend its chosen green solely to accommodate a departure scheduled for a later time. The Webster plan continues to use fixed durations determined before traffic is realized, while QR still determines when to end green by examining the queues once per second.
+
+The earlier Stage 13 numerical results (with strict Webster and a completing-service QR controller) are retained as a historical sensitivity baseline. **They cannot be treated as outcomes of the revised common-rule experiment.** After the new tests and repeated runs are verified, the updated paired results will be recorded separately. The shared rule improves methodological consistency, but its realism and sensitivity to the one-second QR decision interval still warrant further examination.
+
 ## فارسی
 
 ### ۱. چارچوب شبیه‌سازی رویدادگسسته
@@ -119,4 +127,12 @@ These preliminary results correspond to average QR TTS reductions of approximate
 | 0.50 | 10105.20 | 7738.36 | -2366.84 | [-2568.05, -2165.62] | 0 |
 
 این نتایج مقدماتی به‌ترتیب با کاهش میانگین TTS در QR نسبت به وبستر به میزان تقریبی ۲۶٫۱٪، ۲۱٫۱٪، ۲۱٫۵٪ و ۲۳٫۴٪ متناظر هستند. چهار بازه اطمینان تقریبی برای میانگین اختلاف جفت‌شده منفی‌اند و در هیچ‌یک از ۳۰ تکرار هر CV، مقدار TTS کنترلر QR از وبستر بیشتر نبوده است. این ارقام **صرفاً مشاهدات آزمایش اولیه** هستند؛ نه اثبات مزیت علّی کنترلر و نه تخمین احتمال صفر برای عملکرد ضعیف‌تر QR. پیش از تفسیر برتری کنترلرها باید تفاوت نحوه تکمیل خروج‌های برنامه‌ریزی‌شده هنگام تغییر فاز، قانون سخت‌گیرانه پایان سبز در وبستر و حساسیت حالت فاصله خروج قطعی بررسی شود.
+
+### ۷. قانون مشترک پایان سبز با خروج مجاز در لحظه مرزی (مرحله ۱۴)
+
+پس از آزمایش مقایسه‌ای اولیه، یک تفاوت روش‌شناختی بین دو موتور شبیه‌سازی شناسایی شد. آزمایش اولیه وبستر از قانون سخت‌گیرانه پایان سبز استفاده می‌کرد؛ در مقابل، سیاست قبلی QR می‌توانست شروع زرد را تا تکمیل خروج برنامه‌ریزی‌شده برای زمان آینده عقب بیندازد. این تفاوت در قرارداد تکمیل سرویس می‌توانست مقایسه کنترلرها را تحت تأثیر قرار دهد.
+
+برای مقایسه اصلاح‌شده، **قانون مشترک پایان سبز با مجاز بودن خروج در لحظه مرزی و بدون تمدید سبز** تعیین شد. خروجی که قبل از پایان سبز یا دقیقاً در همان لحظه تکمیل شود، مجاز است. هر خروج برنامه‌ریزی‌شده برای بعد از آن لحظه لغو می‌شود و خودرو در صف ورود و خروج به‌ترتیب خود باقی می‌ماند. هنگامی که مسیر دوباره سبز شود، فاصله خروج تازه نمونه‌گیری می‌شود و پیشرفت سرویس ناتمام ادامه داده نمی‌شود. هیچ‌کدام از کنترلرها مجاز نیستند صرفاً برای تکمیل خروجی که برای زمان آینده برنامه‌ریزی شده، سبز انتخاب‌شده را تمدید کنند. برنامه وبستر همچنان زمان‌های ثابت تعیین‌شده پیش از مشاهده ترافیک را به کار می‌برد و QR نیز با بررسی صف‌ها در هر ثانیه، زمان پایان سبز را تعیین می‌کند.
+
+نتایج عددی قبلی مرحله ۱۳ (وبستر سخت‌گیرانه و QR با تکمیل سرویس قبلی) به‌عنوان مبنای تاریخی تحلیل حساسیت حفظ می‌شوند. **این نتایج نباید به‌عنوان خروجی آزمایش اصلاح‌شده با قانون مشترک تفسیر شوند.** پس از تأیید تست‌ها و تکرارهای جدید، نتایج جفت‌شده اصلاح‌شده به‌صورت جداگانه ثبت خواهند شد. قانون مشترک، سازگاری روش‌شناختی را بهتر می‌کند؛ بااین‌حال، واقع‌گرایی آن و حساسیت به فاصله یک‌ثانیه‌ای تصمیم‌گیری QR هنوز نیازمند بررسی بیشتر است.
 
